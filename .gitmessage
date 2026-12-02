@@ -1,0 +1,19 @@
+# <tipo>(<alcance>): <resumen técnico en imperativo, máx. 72 caracteres>
+#
+# Tipos permitidos:
+#   feat     Nueva funcionalidad o capacidad
+#   fix      Corrección de bug o comportamiento inesperado
+#   refactor Reestructuración interna sin cambiar comportamiento externo
+#   perf     Mejora de rendimiento o uso de memoria
+#   docs     Documentación técnica (README, informes, diagramas)
+#   test     Pruebas unitarias, de integración o e2e
+#   chore    Configuración, dependencias o mantenimiento del repositorio
+#   build    Empaquetado, scripts de compilación o CI/CD
+#
+# Alcances sugeridos:
+#   agent | nlp | ml | api | backend | web | db | deps | docs | git | tests
+#
+# Cuerpo técnico (opcional, recomendado para cambios relevantes):
+# - Qué cambió:
+# - Por qué:
+# - Cómo se verificó:

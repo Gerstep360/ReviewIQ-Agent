@@ -1,7 +1,26 @@
-# Guía de commits
+# Guía de commits técnicos — ReviewIQ-Agent
 
-Formato: `tipo(alcance): cambio específico con intención`, sin nombres de usuario en el mensaje. La autoría se conserva mediante la configuración real de Git.
+Repositorio oficial: `https://github.com/Gerstep360/ReviewIQ-Agent.git` (rama principal: `main`).
 
-Ver la [guía completa del docente](docs/09-GIT-ROLES-COMMITS.md).
+## Formato obligatorio (Conventional Commits)
 
-Para este desarrollo individual, realizar un commit y su push después de terminar y verificar cada cambio concreto, conforme a la instrucción del responsable del proyecto. Esta instrucción sustituye la espera de revisión previa a la subida indicada en los prompts originales de implementación. No inventar revisores ni contribuciones.
+```text
+tipo(alcance): cambio específico con intención
+```
+
+- **Tipos permitidos:** `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`.
+- **Alcances recomendados:** `agent`, `nlp`, `ml`, `api`, `backend`, `web`, `db`, `deps`, `docs`, `git`, `tests`.
+- **Reglas de redacción:**
+  - Escribir en imperativo, minúsculas y sin nombres de usuario en el mensaje (la autoría se conserva mediante `git config user.name` / `user.email`).
+  - Documentar en el cuerpo del commit: **qué cambió**, **por qué** y **cómo se verificó**.
+  - Realizar commits atómicos por área y su respectivo `push` después de verificar cada cambio concreto.
+
+## Plantilla local de commits
+
+Activar la plantilla incluida en el repositorio (`.gitmessage`):
+
+```bash
+git config commit.template .gitmessage
+```
+
+Ver la [guía completa de responsabilidades y flujo Git](docs/09-GIT-ROLES-COMMITS.md).
