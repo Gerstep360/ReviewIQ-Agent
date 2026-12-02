@@ -120,7 +120,7 @@ describe('AgentPage — ReviewIQ-Agent UI', () => {
     expect(screen.getByText('Patrón 1 · Tool use')).toBeTruthy()
     expect(screen.getByText('Patrón 4 · Prompt chaining')).toBeTruthy()
     expect(screen.getByText('Envío y Logística')).toBeTruthy()
-    expect(screen.getByText(/run-test001/)).toBeTruthy()
+    expect(screen.getAllByText(/run-test001/).length).toBeGreaterThanOrEqual(1)
   })
 
   it('muestra respuesta clara y registro de error cuando el servicio de predicción devuelve 503', async () => {
@@ -162,6 +162,6 @@ describe('AgentPage — ReviewIQ-Agent UI', () => {
     expect(
       await screen.findByText(/El servicio de predicción de ReviewIQ no está disponible/i),
     ).toBeTruthy()
-    expect(screen.getByText(/run-err503/)).toBeTruthy()
+    expect(screen.getAllByText(/run-err503/).length).toBeGreaterThanOrEqual(1)
   })
 })
