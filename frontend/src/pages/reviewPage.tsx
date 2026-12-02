@@ -191,25 +191,23 @@ export function ReputationPage({ user, onAuthSuccess }: ReputationPageProps) {
             />
           </div>
 
-          {/* Botón Administrador para Ingesta */}
-          {user?.role === 'admin' && (
-            <button
-              type="button"
-              onClick={() => setModalSyncOpen(true)}
-              style={{
-                padding: '9px 18px',
-                borderRadius: '6px',
-                background: 'var(--accent)',
-                color: '#ffffff',
-                border: 'none',
-                fontWeight: 600,
-                fontSize: '13px',
-                cursor: 'pointer',
-              }}
-            >
-              + Importar Apps de Play Store
-            </button>
-          )}
+          {/* Botón para Buscar e Importar Apps desde Google Play Store */}
+          <button
+            type="button"
+            onClick={() => setModalSyncOpen(true)}
+            style={{
+              padding: '9px 18px',
+              borderRadius: '6px',
+              background: 'var(--accent)',
+              color: '#ffffff',
+              border: 'none',
+              fontWeight: 600,
+              fontSize: '13px',
+              cursor: 'pointer',
+            }}
+          >
+            + Importar Apps de Play Store
+          </button>
         </div>
 
         {/* Chips de Categorías */}
