@@ -3,6 +3,7 @@ import { getAgentHealth, getAgentLogs, runAgent } from '../api/agentApi'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import { ProbabilityBars } from '../components/ProbabilityBars'
+import { ProceduralOrb } from '../components/ProceduralOrb'
 import { number, percent } from '../lib/format'
 import type {
   AgentHealth,
@@ -21,30 +22,36 @@ interface ChatItem {
 
 const DEMO_PROMPTS = [
   {
-    label: 'CASO 1 · DIAGNÓSTICO ML + PLAYBOOK',
+    label: 'Caso 1 · Diagnóstico ML',
     prompt:
       'Analiza esta reseña de un cliente y propón una respuesta comercial: "El pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte."',
   },
   {
-    label: 'CASO 2 · MÉTRICAS REALES (RUTA ALT)',
+    label: 'Caso 2 · Métricas reales',
     prompt:
       '¿Qué métricas reales alcanza el clasificador de ReviewIQ en evaluación y cómo se compara LogisticRegression contra MultinomialNB?',
   },
   {
-    label: 'CASO 3 · SOLICITUD INCOMPLETA',
+    label: 'Caso 3 · Incompleta',
     prompt: 'Por favor clasifica la reseña de mi cliente y redacta una respuesta comercial adecuada.',
   },
   {
-    label: 'CASO 4 · FUERA DE ALCANCE',
+    label: 'Caso 4 · Fuera de alcance',
     prompt: '¿Puedes darme una receta paso a paso para preparar pasta carbonara?',
   },
 ]
 
 const ROUTE_LABELS: Record<string, string> = {
-  review_diagnosis: 'Especialista · Diagnóstico de Reseñas',
-  reputation_consult: 'Especialista · Métricas y Reputación',
-  need_more_info: 'Clarificación · Solicita información',
-  out_of_scope: 'Acotación · Fuera de alcance',
+  review_diagnosis: 'Diagnóstico de Reseñas',
+  reputation_consult: 'Métricas y Reputación',
+  need_more_info: 'Requiere más datos',
+  out_of_scope: 'Fuera de alcance',
+}
+
+const STAGE_TEXT: Record<number, string> = {
+  1: 'Patrón 7 · Enrutando intención con LLM…',
+  2: 'Patrón 1 · Ejecutando clasificador ML y herramientas…',
+  3: 'Patrón 4 · Encadenando síntesis verificable…',
 }
 
 function renderFormattedText(text: string) {
@@ -87,7 +94,6 @@ export function AgentPage() {
     void refreshLogs()
   }, [])
 
-  // Temporizador y secuencia animada de etapas mientras el agente responde
   useEffect(() => {
     if (!pending) {
       setElapsedSec(0)
@@ -98,16 +104,16 @@ export function AgentPage() {
     const timer = window.setInterval(() => {
       const sec = (Date.now() - started) / 1000
       setElapsedSec(sec)
-      if (sec < 1.6) setActiveStage(1)
-      else if (sec < 4.2) setActiveStage(2)
+      if (sec < 1.5) setActiveStage(1)
+      else if (sec < 4.0) setActiveStage(2)
       else setActiveStage(3)
-    }, 120)
+    }, 100)
     return () => clearInterval(timer)
   }, [pending])
 
   async function refreshLogs() {
     try {
-      const data = await getAgentLogs(12)
+      const data = await getAgentLogs(10)
       setRecentLogs(data.logs)
       if (data.logs.length > 0 && !selectedTrace) {
         setSelectedTrace(data.logs[0])
@@ -149,7 +155,7 @@ export function AgentPage() {
       setMessages((prev) => [...prev, assistantMsg])
       if (res.trace) {
         setSelectedTrace(res.trace)
-        setRecentLogs((prev) => [res.trace, ...prev.filter((x) => x.run_id !== res.trace.run_id)].slice(0, 12))
+        setRecentLogs((prev) => [res.trace, ...prev.filter((x) => x.run_id !== res.trace.run_id)].slice(0, 10))
       }
       void refreshLogs()
     } catch (err) {
@@ -170,80 +176,72 @@ export function AgentPage() {
 
   return (
     <div className="agent-page">
-      <div className="page-heading agent-hero-head">
-        <div>
-          <span className="eyebrow">TERMINAL AGÉNTICO · REVIEWIQ-AGENT</span>
-          <h1 tabIndex={-1}>Asistente Agéntico de Diagnóstico Comercial</h1>
-          <p>
-            Orquestación en tiempo real con <strong>Patrón 7 (Router y especialistas)</strong>,{' '}
-            <strong>Patrón 1 (Tool use)</strong> sobre el clasificador del primer parcial y{' '}
-            <strong>Patrón 4 (Prompt chaining)</strong>.
-          </p>
-        </div>
-
-        {/* Barra de estado compacta */}
-        <div className="agent-status-bar panel" aria-label="Estado del agente IA">
-          <div className="agent-status-meta">
-            <span
-              className={`agent-dot ${agentHealth?.status === 'ok' ? 'ok' : 'degraded'}`}
-              aria-hidden="true"
-            />
-            <div>
-              <strong>
+      {/* Cabecera limpia con esfera procedural viva */}
+      <header className="agent-header-card glass-card">
+        <div className="agent-header-left">
+          <div className="agent-orb-badge">
+            <ProceduralOrb variant="compact" active={pending} stage={activeStage} />
+          </div>
+          <div>
+            <div className="agent-status-line">
+              <span
+                className={`agent-dot ${agentHealth?.status === 'ok' ? 'ok' : 'degraded'}`}
+                aria-hidden="true"
+              />
+              <span>
                 {agentHealth
                   ? agentHealth.status === 'ok'
                     ? 'Agente operativo'
                     : 'Agente en modo degradado'
                   : 'Comprobando agente…'}
-              </strong>
-              <span className="agent-status-sub">
-                <code>{agentHealth?.llm_model ?? 'NVIDIA NIM'}</code> · Límite{' '}
-                <code>{agentHealth?.max_tool_calls ?? 4}</code> tools ·{' '}
-                <code>{agentHealth?.model_id ?? 'pendiente'}</code>
               </span>
+              <span className="agent-sep">·</span>
+              <code>{agentHealth?.llm_model ?? 'NVIDIA NIM'}</code>
             </div>
+            <h1 tabIndex={-1}>Asistente Agéntico ReviewIQ</h1>
           </div>
+        </div>
+
+        <div className="agent-header-actions">
+          <span className="agent-cap-pill">
+            Límite <code>{agentHealth?.max_tool_calls ?? 4}</code> tools ·{' '}
+            <code>{agentHealth?.model_id ?? 'pendiente'}</code>
+          </span>
           {messages.length > 0 && (
-            <button type="button" className="agent-secondary-btn" onClick={clearConversation}>
-              Limpiar chat
+            <button type="button" className="agent-ghost-btn" onClick={clearConversation}>
+              Nueva sesión
             </button>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* Prompts de demostración rápida */}
-      <section className="agent-prompts" aria-label="Ejemplos rápidos de prueba">
+      {/* Chips de demostración rápida */}
+      <section className="agent-quick-row" aria-label="Ejemplos rápidos de prueba">
         {DEMO_PROMPTS.map((item) => (
           <button
             key={item.label}
             type="button"
-            className="agent-prompt-chip"
+            className="agent-quick-pill"
             disabled={pending}
             onClick={() => void submitPrompt(item.prompt)}
+            title={item.prompt}
           >
-            <strong>{item.label}</strong>
-            <span>{item.prompt}</span>
+            {item.label}
           </button>
         ))}
       </section>
 
-      {/* Layout de 2 columnas: Chat interactivo + Historial / Inspector en vivo */}
+      {/* Workspace limpio: Chat principal + Historial lateral compacto */}
       <div className="agent-workbench">
-        <section className="panel agent-chat-panel" aria-label="Interacción con ReviewIQ-Agent">
+        <section className="glass-card agent-chat-panel" aria-label="Interacción con ReviewIQ-Agent">
           <div className="agent-thread" aria-live="polite">
             {messages.length === 0 && !pending ? (
               <div className="agent-empty">
-                <div className="agent-empty-orbit" aria-hidden="true">
-                  <div className="agent-empty-ring" />
-                  <div className="agent-empty-icon">
-                    <Icon name="agent" />
-                  </div>
-                </div>
-                <h3>Terminal listo para diagnosticar o consultar métricas</h3>
+                <ProceduralOrb variant="compact" active={false} />
+                <h3>¿Qué reseña o métrica analizamos hoy?</h3>
                 <p>
-                  Envía una reseña comercial de cliente, consulta el desempeño real del modelo o
-                  selecciona uno de los casos rápidos para observar la secuencia animada de decisión,
-                  las herramientas ejecutadas y la traza en vivo.
+                  Escribe una reseña comercial para predecir estrellas y generar respuesta, o consulta
+                  métricas del modelo. El agente decidirá la ruta automáticamente.
                 </p>
               </div>
             ) : (
@@ -253,12 +251,9 @@ export function AgentPage() {
                   className={`agent-msg agent-msg-${item.role} agent-msg-enter`}
                 >
                   <div className="agent-msg-header">
-                    <div className="agent-msg-author">
-                      <span className={`agent-role-badge ${item.role}`}>
-                        {item.role === 'user' ? 'USR' : 'AI'}
-                      </span>
-                      <strong>{item.role === 'user' ? 'Usuario' : 'ReviewIQ-Agent'}</strong>
-                    </div>
+                    <span className="agent-author-label">
+                      {item.role === 'user' ? 'Tú' : 'ReviewIQ'}
+                    </span>
                     {item.response && (
                       <div className="agent-badges">
                         {item.response.route && (
@@ -283,45 +278,37 @@ export function AgentPage() {
                     </div>
                   )}
 
-                  {/* Evidencia real del clasificador del primer parcial */}
                   {item.response?.prediction && (
                     <div className="agent-evidence-box">
-                      <div className="agent-evidence-head">
-                        <div>
-                          <span className="eyebrow">
-                            RESULTADO REAL DEL CLASIFICADOR (PRIMER PARCIAL)
-                          </span>
-                          <div className="agent-stars-row">
-                            <strong className="agent-stars-num">
-                              {item.response.prediction.stars}/5
-                            </strong>
-                            <div
-                              className="stars"
-                              aria-label={`${item.response.prediction.stars} de 5 estrellas`}
-                            >
-                              {STAR_VALUES.map((s) => (
-                                <Icon
-                                  key={s}
-                                  name="star"
-                                  className={
-                                    s <= item.response!.prediction!.stars
-                                      ? 'filled-star star-pop'
-                                      : 'empty-star'
-                                  }
-                                />
-                              ))}
-                            </div>
-                            <span className="agent-muted">
-                              {percent(
-                                item.response.prediction.probabilities[
-                                  item.response.prediction.stars
-                                ],
-                              )}{' '}
-                              · {number(item.response.prediction.inference_ms, 2)} ms ·{' '}
-                              <code>{item.response.prediction.model_id}</code>
-                            </span>
-                          </div>
+                      <div className="agent-stars-row">
+                        <strong className="agent-stars-num">
+                          {item.response.prediction.stars}/5
+                        </strong>
+                        <div
+                          className="stars"
+                          aria-label={`${item.response.prediction.stars} de 5 estrellas`}
+                        >
+                          {STAR_VALUES.map((s) => (
+                            <Icon
+                              key={s}
+                              name="star"
+                              className={
+                                s <= item.response!.prediction!.stars
+                                  ? 'filled-star star-pop'
+                                  : 'empty-star'
+                              }
+                            />
+                          ))}
                         </div>
+                        <span className="agent-muted">
+                          {percent(
+                            item.response.prediction.probabilities[
+                              item.response.prediction.stars
+                            ],
+                          )}{' '}
+                          · {number(item.response.prediction.inference_ms, 2)} ms ·{' '}
+                          <code>{item.response.prediction.model_id}</code>
+                        </span>
                       </div>
                       <ProbabilityBars
                         probabilities={item.response.prediction.probabilities}
@@ -330,121 +317,51 @@ export function AgentPage() {
                     </div>
                   )}
 
-                  {/* Dimensiones detectadas y Playbook citado */}
                   {(item.response?.dimensions || item.response?.playbook) && (
                     <div className="agent-meta-strip">
                       {item.response.dimensions && (
-                        <div>
-                          <span className="eyebrow">DIMENSIONES AFECTADAS</span>
-                          <div className="agent-chip-row">
-                            <span
-                              className={`agent-pill sentiment-${item.response.dimensions.sentimiento_global}`}
-                            >
-                              Sentimiento: {item.response.dimensions.sentimiento_global}
+                        <div className="agent-chip-row">
+                          <span
+                            className={`agent-pill sentiment-${item.response.dimensions.sentimiento_global}`}
+                          >
+                            {item.response.dimensions.sentimiento_global}
+                          </span>
+                          {item.response.dimensions.dimensiones_detalle.map((d) => (
+                            <span key={d.key} className="agent-dim-chip">
+                              {d.label}
                             </span>
-                            {item.response.dimensions.dimensiones_detalle.length > 0 ? (
-                              item.response.dimensions.dimensiones_detalle.map((d) => (
-                                <span key={d.key} className="agent-dim-chip">
-                                  {d.label}
-                                </span>
-                              ))
-                            ) : (
-                              <span className="agent-muted">Sin mención explícita de dimensión</span>
-                            )}
-                          </div>
+                          ))}
                         </div>
                       )}
                       {item.response.playbook && (
-                        <div>
-                          <span className="eyebrow">SECCIONES DEL PLAYBOOK CITADAS</span>
-                          <div className="agent-chip-row">
-                            {item.response.playbook.cited_sections.map((sec) => (
-                              <code key={sec} className="agent-section-code">
-                                {sec}
-                              </code>
-                            ))}
-                          </div>
+                        <div className="agent-chip-row">
+                          {item.response.playbook.cited_sections.map((sec) => (
+                            <code key={sec} className="agent-section-code">
+                              {sec}
+                            </code>
+                          ))}
                         </div>
                       )}
                     </div>
                   )}
 
-                  {/* Respuesta textual del agente */}
                   <div className="agent-msg-body">{renderFormattedText(item.text)}</div>
 
-                  {/* Registro estructurado inline */}
                   {item.response?.trace && (
                     <details className="agent-trace-details">
                       <summary>
-                        Registro de ejecución · <code>{item.response.trace.run_id}</code> ·{' '}
+                        Traza <code>{item.response.trace.run_id}</code> ·{' '}
                         {item.response.trace.tool_calls_count}/{item.response.trace.max_tool_calls}{' '}
-                        herramientas · {number(item.response.trace.total_ms, 0)} ms
-                        {item.response.trace.errors.length > 0 &&
-                          ` · ${item.response.trace.errors.length} error(es)`}
+                        tools · {number(item.response.trace.total_ms, 0)} ms
                       </summary>
                       <div className="agent-trace-body">
                         <p>
-                          <strong>Decisión del router:</strong>{' '}
-                          {item.response.trace.decision_reason || '—'}
+                          <strong>Decisión:</strong> {item.response.trace.decision_reason || '—'}
                         </p>
-
-                        {item.response.trace.llm_calls.length > 0 && (
-                          <div className="agent-trace-section">
-                            <strong>Llamadas al LLM:</strong>
-                            <ul>
-                              {item.response.trace.llm_calls.map((c, idx) => (
-                                <li key={idx}>
-                                  <code>{c.step}</code> ({c.model}) — {number(c.duration_ms, 0)} ms{' '}
-                                  {c.summary && (
-                                    <span className="agent-muted">[{c.summary}]</span>
-                                  )}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-
                         {item.response.trace.tool_calls.length > 0 && (
-                          <div className="agent-trace-section">
-                            <strong>Herramientas ejecutadas:</strong>
-                            <ul>
-                              {item.response.trace.tool_calls.map((tc) => (
-                                <li key={tc.step}>
-                                  <strong>#{tc.step}</strong> <code>{tc.tool}</code>{' '}
-                                  <span className={`agent-pill status-${tc.status}`}>
-                                    {tc.status}
-                                  </span>{' '}
-                                  ({number(tc.duration_ms, 2)} ms)
-                                  <pre className="agent-trace-pre">
-                                    {JSON.stringify(
-                                      {
-                                        arguments: tc.arguments,
-                                        ...(tc.error ? { error: tc.error } : { result: tc.result }),
-                                      },
-                                      null,
-                                      2,
-                                    )}
-                                  </pre>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-
-                        {item.response.trace.errors.length > 0 && (
-                          <div className="agent-trace-errors">
-                            <strong>Errores registrados:</strong>
-                            <ul>
-                              {item.response.trace.errors.map((e, idx) => (
-                                <li key={idx}>
-                                  <code>
-                                    [{e.stage}/{e.code}]
-                                  </code>{' '}
-                                  {e.message}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
+                          <pre className="agent-trace-pre">
+                            {JSON.stringify(item.response.trace.tool_calls, null, 2)}
+                          </pre>
                         )}
                       </div>
                     </details>
@@ -453,47 +370,31 @@ export function AgentPage() {
               ))
             )}
 
-            {/* Motion graphics de ejecución en tiempo real */}
+            {/* Feedback procedural en vivo compacto (sin saturar la pantalla) */}
             {pending && (
-              <div className="agent-thinking-stage" role="status" aria-live="polite">
-                <div className="agent-thinking-header">
-                  <div className="agent-radar-spinner" aria-hidden="true">
-                    <span className="radar-ring" />
-                    <span className="radar-core" />
+              <div className="agent-live-feedback" role="status" aria-live="polite">
+                <ProceduralOrb variant="compact" active={true} stage={activeStage} />
+                <div className="live-feedback-info">
+                  <div className="live-feedback-top">
+                    <strong>{STAGE_TEXT[activeStage] ?? STAGE_TEXT[1]}</strong>
+                    <code>{elapsedSec.toFixed(1)}s</code>
                   </div>
-                  <div>
-                    <strong>ReviewIQ-Agent procesando solicitud…</strong>
-                    <span className="agent-muted">
-                      Tiempo transcurrido: <code>{elapsedSec.toFixed(1)}s</code>
-                    </span>
-                  </div>
-                </div>
-                <div className="agent-stage-steps">
-                  <div className={`agent-stage-step ${activeStage >= 1 ? 'active' : ''}`}>
-                    <span className="step-num">01</span>
-                    <span>Patrón 7 · Enrutador LLM analizando intención</span>
-                  </div>
-                  <div className={`agent-stage-step ${activeStage >= 2 ? 'active' : ''}`}>
-                    <span className="step-num">02</span>
-                    <span>Patrón 1 · Tool Use (Predictor ML + Dimensiones + Playbook)</span>
-                  </div>
-                  <div className={`agent-stage-step ${activeStage >= 3 ? 'active' : ''}`}>
-                    <span className="step-num">03</span>
-                    <span>Patrón 4 · Prompt Chaining redactando diagnóstico verificable</span>
+                  <div className="live-stage-bars" aria-hidden="true">
+                    <span className={activeStage >= 1 ? 'done' : ''} />
+                    <span className={activeStage >= 2 ? 'done' : ''} />
+                    <span className={activeStage >= 3 ? 'done' : ''} />
                   </div>
                 </div>
-                <div className="agent-scanline" aria-hidden="true" />
               </div>
             )}
 
             {error && (
               <div className="agent-error-banner" role="alert">
-                <strong>Error de comunicación:</strong> {error}
+                {error}
               </div>
             )}
           </div>
 
-          {/* Formulario de envío */}
           <form
             className="agent-form"
             onSubmit={(e) => {
@@ -506,11 +407,11 @@ export function AgentPage() {
             </label>
             <textarea
               id="agent-input"
-              rows={3}
+              rows={2}
               maxLength={3000}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Escribe una reseña comercial para diagnosticar o consulta las métricas del modelo de ReviewIQ…"
+              placeholder="Escribe una reseña comercial o consulta métricas del modelo…"
               disabled={pending}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
@@ -520,31 +421,29 @@ export function AgentPage() {
               }}
             />
             <div className="agent-form-footer">
-              <span className="agent-muted">
-                {input.length}/3000 caracteres · Enter para enviar · Shift+Enter para nueva línea
-              </span>
+              <span className="agent-muted">{input.length}/3000</span>
               <button
                 type="submit"
                 className="agent-submit-btn"
                 disabled={pending || !input.trim()}
               >
-                {pending ? 'Ejecutando agente…' : 'Enviar a ReviewIQ-Agent'}
+                {pending ? 'Procesando…' : 'Enviar a ReviewIQ-Agent'}
                 <Icon name="arrow" />
               </button>
             </div>
           </form>
         </section>
 
-        {/* Panel lateral derecho: Historial en vivo & Inspector de actividad */}
-        <aside className="panel agent-history-panel" aria-label="Historial de actividad del agente">
+        {/* Historial lateral compacto */}
+        <aside className="glass-card agent-history-panel" aria-label="Historial de actividad del agente">
           <div className="agent-history-head">
             <div>
-              <span className="eyebrow">TELEMETRÍA Y AUDITORÍA</span>
-              <h2>Historial de Ejecuciones</h2>
+              <span className="eyebrow">ACTIVIDAD</span>
+              <h2>Historial</h2>
             </div>
             <button
               type="button"
-              className="agent-secondary-btn"
+              className="agent-ghost-btn"
               onClick={() => void refreshLogs()}
             >
               Actualizar
@@ -552,9 +451,7 @@ export function AgentPage() {
           </div>
 
           {recentLogs.length === 0 ? (
-            <p className="agent-muted">
-              Aún no hay ejecuciones registradas en <code>logs/agent_runs.jsonl</code>.
-            </p>
+            <p className="agent-muted">Sin ejecuciones registradas aún.</p>
           ) : (
             <div className="agent-timeline">
               {recentLogs.map((log) => {
@@ -589,11 +486,8 @@ export function AgentPage() {
           {selectedTrace && (
             <div className="agent-inspector-card">
               <span className="eyebrow">INSPECTOR · {selectedTrace.run_id}</span>
-              <p className="inspector-reason">
-                <strong>Motivo del Router:</strong> {selectedTrace.decision_reason || '—'}
-              </p>
+              <p className="inspector-reason">{selectedTrace.decision_reason || '—'}</p>
               <div className="inspector-tools-list">
-                <strong>Secuencia de pasos:</strong>
                 {selectedTrace.llm_calls.map((c, idx) => (
                   <div key={`llm-${idx}`} className="inspector-step">
                     <span className="step-badge llm">LLM</span>
@@ -611,11 +505,9 @@ export function AgentPage() {
                   </div>
                 ))}
                 {selectedTrace.errors.map((err, idx) => (
-                  <div key={`err-${idx}`} className="inspector-step error-row">
+                  <div key={`err-${idx}`} className="inspector-step">
                     <span className="step-badge err">ERR</span>
-                    <span>
-                      {err.stage}: {err.code}
-                    </span>
+                    <span>{err.code}</span>
                   </div>
                 ))}
               </div>

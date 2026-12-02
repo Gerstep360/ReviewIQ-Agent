@@ -78,25 +78,18 @@ export function AuthModal({
           <div className="auth-visual-grid" aria-hidden="true" />
           <div className="auth-visual-orb" aria-hidden="true" />
           <div className="auth-visual-content">
-            <span className="auth-kicker">REVIEWIQ // AGENT</span>
+            <span className="auth-kicker">REVIEWIQ INTELLIGENCE</span>
             <div className="auth-mini-emblem" aria-hidden="true">
-              <svg viewBox="0 0 100 100">
-                <g transform="translate(50,50)">
-                  {[0, 45, 90, 135].map((deg) => (
-                    <rect
-                      key={deg}
-                      x="-6"
-                      y="-34"
-                      width="12"
-                      height="68"
-                      rx="2"
-                      transform={`rotate(${deg})`}
-                      fill="rgba(255,255,255,0.18)"
-                      stroke="rgba(255,255,255,0.42)"
-                      strokeWidth="1"
-                    />
-                  ))}
-                </g>
+              <svg viewBox="0 0 100 100" fill="none">
+                <defs>
+                  <linearGradient id="auth-orb-grad" x1="0" y1="0" x2="100" y2="100">
+                    <stop offset="0%" stopColor="#818cf8" />
+                    <stop offset="100%" stopColor="#38bdf8" />
+                  </linearGradient>
+                </defs>
+                <circle cx="50" cy="50" r="36" stroke="url(#auth-orb-grad)" strokeWidth="1.5" strokeDasharray="6 4" />
+                <circle cx="50" cy="50" r="22" stroke="rgba(255,255,255,0.28)" strokeWidth="1.2" />
+                <circle cx="50" cy="50" r="9" fill="url(#auth-orb-grad)" />
               </svg>
             </div>
             <h2>{isRegister ? 'Crea tu acceso al ecosistema' : 'Acceso al terminal analítico'}</h2>
@@ -126,7 +119,7 @@ export function AuthModal({
                 setError(null)
               }}
             >
-              SIGN IN
+              Login
             </button>
             <button
               type="button"
@@ -138,7 +131,7 @@ export function AuthModal({
                 setError(null)
               }}
             >
-              REGISTER
+              Sign up
             </button>
           </div>
 
