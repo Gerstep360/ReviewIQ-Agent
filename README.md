@@ -1,6 +1,74 @@
-# ReviewIQ
+# ReviewIQ / ReviewIQ-Agent
 
-## Estado del repositorio
+## Proyecto Final — Agente de IA (`ReviewIQ-Agent`)
+
+**ReviewIQ-Agent** integra un agente de inteligencia artificial directamente dentro de la aplicación web de **ReviewIQ** (Django/DRF + React/TypeScript + scikit-learn). El agente diagnostica reseñas comerciales en español y responde consultas de reputación/métricas aprovechando como herramienta real el clasificador del primer parcial (`TF-IDF + LogisticRegression`, modelo `reviewiq-8f0ef24251ae5522`).
+
+### Patrones agénticos implementados
+1. **Patrón 7 · Router y especialistas** (`backend/apps/agent/orchestrator.py`): clasifica la intención y suficiencia en `review_diagnosis`, `reputation_consult`, `need_more_info` u `out_of_scope`, derivando a especialistas con listas blancas de herramientas.
+2. **Patrón 1 · Tool use acotado** (`backend/apps/agent/tools.py`): ejecuta herramientas validadas (`predict_review_stars`, `analyze_review_dimensions`, `retrieve_response_playbook`, `get_model_metrics`, `get_entity_reputation`) bajo un límite máximo `AGENT_MAX_TOOL_CALLS=4`.
+3. **Patrón 4 · Prompt chaining** (`backend/apps/agent/orchestrator.py`): encadena la salida del router y los resultados reales de las herramientas hacia una llamada final de síntesis que redacta diagnóstico, borrador de respuesta al cliente y citas del playbook/métricas.
+
+### Endpoints del Agente IA
+
+| Método y ruta | Función |
+|---|---|
+| `POST /api/v1/agent/run/` | Ejecuta ReviewIQ-Agent con entrada validada, historial opcional y traza estructurada |
+| `GET /api/v1/agent/health/` | Verifica configuración de NVIDIA NIM, modelo activo, límite de tools y estado del predictor |
+| `GET /api/v1/agent/logs/` | Devuelve las últimas ejecuciones persistidas en `logs/agent_runs.jsonl` |
+
+### Configuración e instalación (NVIDIA NIM)
+
+1. Crear el entorno virtual e instalar dependencias (Python 3.11):
+```powershell
+py -3.11 -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+2. Copiar `.env.example` a `backend/.env` y configurar tu clave privada de NVIDIA NIM (**nunca subir `backend/.env` a Git**):
+```env
+NVIDIA_API_KEY=nvapi-tu-clave-local
+NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
+NVIDIA_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
+AGENT_MAX_TOOL_CALLS=4
+AGENT_LLM_TIMEOUT_SECONDS=45
+AGENT_LOG_FILE=logs/agent_runs.jsonl
+```
+3. Aplicar migraciones locales y levantar el backend y frontend:
+```powershell
+.\venv\Scripts\python.exe manage.py migrate
+.\venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+```
+En otra terminal:
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+4. Abrir en el navegador **`http://127.0.0.1:5173/#/agente`** (pestaña **Agente IA** en la barra lateral).
+
+### Reproducir los 5 casos de prueba obligatorios
+
+```powershell
+# 1. Suite unitaria y de API (7 pruebas: 5 casos obligatorios + límites + validación HTTP)
+.\venv\Scripts\python.exe manage.py test tests.test_agent -v 2
+
+# 2. Ejecución reproducible en vivo contra NVIDIA NIM + clasificador real del 1er parcial
+#    Genera/actualiza reports/agent_test_evidence.json con los logs completos
+.\venv\Scripts\python.exe scripts/run_agent_cases.py
+
+# 3. Pruebas unitarias de la interfaz React del agente
+cd frontend
+npx vitest run src/tests/agent.test.tsx
+```
+
+### Documentación del Proyecto Final
+- **Informe técnico breve (diagrama Mermaid, justificación de patrones, matriz de pruebas y declaración de IA):** [`INFORME_TECNICO.md`](INFORME_TECNICO.md)
+- **Guion de defensa (máx. 2 minutos):** [`DEFENSA_2MIN.md`](DEFENSA_2MIN.md)
+- **Evidencias y logs reales de los 5 casos:** [`reports/agent_test_evidence.json`](reports/agent_test_evidence.json)
+
+---
+
+## Estado del repositorio (Proyecto Base — Primer Parcial)
 
 La referencia vigente es [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): Django/DRF como único backend, PostgreSQL, React + TypeScript + Vite y módulos de ML en `ml/`. Las guías originales en `docs/docs/` conservan propuestas anteriores de FastAPI y `src/`; se adaptarán a esta arquitectura al implementar cada fase.
 
