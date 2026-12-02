@@ -60,6 +60,51 @@ const STAGE_TEXT: Record<number, string> = {
   3: 'Patrón 4 · Encadenando síntesis verificable…',
 }
 
+const AGENT_TOOLS_CATALOG = [
+  {
+    name: 'predict_review_stars',
+    title: 'Clasificador 1–5★',
+    desc: 'Predice estrellas y probabilidades reales con el modelo del 1er parcial.',
+    sample: 'Analiza esta reseña: "El pedido llegó tarde pero el soporte fue amable."',
+  },
+  {
+    name: 'analyze_review_dimensions',
+    title: 'Semáforo 5 Dimensiones',
+    desc: 'Detecta Atención, Envío, Calidad, Precio y UX/Bugs.',
+    sample: 'Evalúa esta queja: "La app se cierra al pagar y nadie responde en chat."',
+  },
+  {
+    name: 'retrieve_response_playbook',
+    title: 'Playbook Comercial',
+    desc: 'Propone respuesta empática y protocolo oficial (SEC-SEV / SEC-DIM).',
+    sample: '¿Qué protocolo del playbook aplica para una reseña crítica de 1 estrella por envío?',
+  },
+  {
+    name: 'search_playstore_apps',
+    title: 'Buscar en Google Play',
+    desc: 'Busca apps o juegos en vivo en Google Play Store.',
+    sample: 'Busca aplicaciones de juegos de estrategia en Google Play Store.',
+  },
+  {
+    name: 'fetch_and_analyze_playstore_reviews',
+    title: 'Importar y Clasificar Play Store',
+    desc: 'Extrae comentarios de Play Store, los clasifica y los guarda por categoría.',
+    sample: 'Busca "Clash Royale" en Google Play, analiza 8 comentarios y guárdalo en juegos.',
+  },
+  {
+    name: 'get_entity_reputation',
+    title: 'Catálogo y Comentarios Guardados',
+    desc: 'Consulta el semáforo 5D y comentarios ya guardados de cualquier app.',
+    sample: '¿Qué aplicaciones tenemos registradas en el catálogo y cómo está su reputación?',
+  },
+  {
+    name: 'get_model_metrics',
+    title: 'Métricas del Modelo ML',
+    desc: 'Consulta Accuracy, Macro-F1, MAE y comparación LR vs Naive Bayes.',
+    sample: '¿Qué métricas reales alcanza LogisticRegression frente a MultinomialNB?',
+  },
+]
+
 function renderFormattedText(text: string) {
   return text.split('\n').map((line, index) => {
     const trimmed = line.trim()
@@ -92,6 +137,7 @@ export function AgentPage() {
   const [agentHealth, setAgentHealth] = useState<AgentHealth | null>(null)
   const [recentLogs, setRecentLogs] = useState<AgentTrace[]>([])
   const [selectedTrace, setSelectedTrace] = useState<AgentTrace | null>(null)
+  const [showToolsCatalog, setShowToolsCatalog] = useState(false)
 
   useEffect(() => {
     void getAgentHealth()
@@ -217,6 +263,13 @@ export function AgentPage() {
             Límite <code>{agentHealth?.max_tool_calls ?? 4}</code> tools ·{' '}
             <code>{agentHealth?.model_id ?? 'pendiente'}</code>
           </span>
+          <button
+            type="button"
+            className="agent-ghost-btn"
+            onClick={() => setShowToolsCatalog((v) => !v)}
+          >
+            {showToolsCatalog ? 'Ocultar herramientas' : `Herramientas (${AGENT_TOOLS_CATALOG.length})`}
+          </button>
           {messages.length > 0 && (
             <button type="button" className="agent-ghost-btn" onClick={clearConversation}>
               Nueva sesión
@@ -224,6 +277,35 @@ export function AgentPage() {
           )}
         </div>
       </header>
+
+      {showToolsCatalog && (
+        <section className="glass-card agent-tools-drawer" aria-label="Herramientas disponibles del agente">
+          <div className="agent-tools-drawer-head">
+            <span className="eyebrow">HERRAMIENTAS DEL AGENTE (TOOL USE)</span>
+            <span className="agent-muted">Haz clic en cualquiera para probarla</span>
+          </div>
+          <div className="agent-tools-grid">
+            {AGENT_TOOLS_CATALOG.map((tool) => (
+              <button
+                key={tool.name}
+                type="button"
+                className="agent-tool-card"
+                disabled={pending}
+                onClick={() => {
+                  setInput(tool.sample)
+                  setShowToolsCatalog(false)
+                }}
+              >
+                <div className="agent-tool-top">
+                  <strong>{tool.title}</strong>
+                  <code>{tool.name}</code>
+                </div>
+                <p>{tool.desc}</p>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Chips de demostración rápida */}
       <section className="agent-quick-row" aria-label="Ejemplos rápidos de prueba">
@@ -247,12 +329,29 @@ export function AgentPage() {
           <div className="agent-thread" aria-live="polite">
             {messages.length === 0 && !pending ? (
               <div className="agent-empty">
-                <ProceduralOrb variant="compact" active={false} />
-                <h3>¿Qué reseña o métrica analizamos hoy?</h3>
+                <ProceduralOrb variant="compact" mode={0} active={false} />
+                <h3>¿Qué reseña, app de Google Play o métrica analizamos?</h3>
                 <p>
-                  Escribe una reseña comercial para predecir estrellas y generar respuesta, o consulta
-                  métricas del modelo. El agente decidirá la ruta automáticamente.
+                  El agente puede predecir estrellas, buscar apps en Google Play, guardar comentarios
+                  por categoría y consultar métricas reales. Elige una herramienta o escribe abajo:
                 </p>
+                <div className="agent-tools-grid compact-grid">
+                  {AGENT_TOOLS_CATALOG.map((tool) => (
+                    <button
+                      key={tool.name}
+                      type="button"
+                      className="agent-tool-card"
+                      disabled={pending}
+                      onClick={() => setInput(tool.sample)}
+                    >
+                      <div className="agent-tool-top">
+                        <strong>{tool.title}</strong>
+                        <code>{tool.name}</code>
+                      </div>
+                      <p>{tool.desc}</p>
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               messages.map((item) => (

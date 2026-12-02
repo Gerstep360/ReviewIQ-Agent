@@ -3555,3 +3555,78 @@
     display: none;
   }
 }
+
+
+/* ==========================================================================
+   CATÁLOGO DE HERRAMIENTAS DEL AGENTE
+   ========================================================================== */
+
+.agent-tools-drawer {
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+  animation: liquid-fade-up 0.2s ease-out;
+}
+
+.agent-tools-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.agent-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+
+.agent-tools-grid.compact-grid {
+  margin-top: 8px;
+}
+
+.agent-tool-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 13px;
+  display: grid;
+  gap: 6px;
+  text-align: left;
+}
+
+.agent-tool-card:hover:not(:disabled) {
+  border-color: rgba(129, 140, 248, 0.55);
+  background: rgba(99, 102, 241, 0.1);
+  transform: translateY(-2px);
+}
+
+.agent-tool-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.agent-tool-top strong {
+  font-size: 12.5px;
+  color: #ffffff;
+}
+
+.agent-tool-top code {
+  font-size: 10px;
+  color: #a5b4fc;
+  background: rgba(99, 102, 241, 0.14);
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.agent-tool-card p {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+  margin: 0;
+}
