@@ -3630,3 +3630,120 @@
   line-height: 1.45;
   margin: 0;
 }
+
+
+/* ==========================================================================
+   RENDERIZADO VISUAL MARKDOWN (SIN ASCII CRUDO) + STREAMING CURSOR
+   ========================================================================== */
+
+.md-root {
+  display: grid;
+  gap: 8px;
+}
+
+.md-h1 {
+  font-size: 16.5px;
+  font-weight: 650;
+  color: #ffffff;
+  margin: 6px 0 2px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+}
+
+.md-h2 {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #c7d2fe;
+  margin: 6px 0 2px;
+}
+
+.md-h3 {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+  margin: 4px 0 1px;
+}
+
+.md-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgba(8, 10, 17, 0.72);
+  margin: 4px 0;
+}
+
+.md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.md-table th {
+  background: rgba(99, 102, 241, 0.14);
+  color: #e0e7ff;
+  font-weight: 600;
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+
+.md-table td {
+  padding: 7px 11px;
+  border-bottom: 1px solid var(--line);
+  color: #e4e8f0;
+}
+
+.md-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.md-table tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.md-ul,
+.md-ol {
+  margin: 2px 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+
+.md-ul li,
+.md-ol li {
+  color: #e4e8f0;
+  line-height: 1.55;
+}
+
+.md-quote {
+  margin: 4px 0;
+  padding: 8px 12px;
+  border-left: 3px solid #818cf8;
+  background: rgba(99, 102, 241, 0.08);
+  border-radius: 0 8px 8px 0;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
+.md-hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 6px 0;
+}
+
+.md-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 15px;
+  border-radius: 2px;
+  background: #818cf8;
+  animation: md-blink 0.75s steps(2, start) infinite;
+  vertical-align: middle;
+}
+
+@keyframes md-blink {
+  to {
+    opacity: 0;
+  }
+}

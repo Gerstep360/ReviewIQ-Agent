@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getAgentHealth, getAgentLogs, runAgent } from '../api/agentApi'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
+import { MarkdownMessage } from '../components/MarkdownMessage'
 import { ProbabilityBars } from '../components/ProbabilityBars'
 import { ProceduralOrb } from '../components/ProceduralOrb'
 import { number, percent } from '../lib/format'
@@ -104,28 +105,6 @@ const AGENT_TOOLS_CATALOG = [
     sample: '¿Qué métricas reales alcanza LogisticRegression frente a MultinomialNB?',
   },
 ]
-
-function renderFormattedText(text: string) {
-  return text.split('\n').map((line, index) => {
-    const trimmed = line.trim()
-    if (!trimmed) return <div key={index} className="agent-spacer" />
-
-    const parts = trimmed.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
-    return (
-      <p key={index} className="agent-paragraph">
-        {parts.map((part, idx) => {
-          if (part.startsWith('**') && part.endsWith('**')) {
-            return <strong key={idx}>{part.slice(2, -2)}</strong>
-          }
-          if (part.startsWith('`') && part.endsWith('`')) {
-            return <code key={idx}>{part.slice(1, -1)}</code>
-          }
-          return <span key={idx}>{part}</span>
-        })}
-      </p>
-    )
-  })
-}
 
 export function AgentPage() {
   const [input, setInput] = useState('')
@@ -354,7 +333,7 @@ export function AgentPage() {
                 </div>
               </div>
             ) : (
-              messages.map((item) => (
+              messages.map((item, idx) => (
                 <article
                   key={item.id}
                   className={`agent-msg agent-msg-${item.role} agent-msg-enter`}
@@ -454,7 +433,12 @@ export function AgentPage() {
                     </div>
                   )}
 
-                  <div className="agent-msg-body">{renderFormattedText(item.text)}</div>
+                  <div className="agent-msg-body">
+                    <MarkdownMessage
+                      text={item.text}
+                      animate={item.role === 'assistant' && idx === messages.length - 1}
+                    />
+                  </div>
 
                   {item.response?.playstore_search && item.response.playstore_search.apps.length > 0 && (
                     <div className="agent-meta-strip">
