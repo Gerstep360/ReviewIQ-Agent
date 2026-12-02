@@ -44,6 +44,9 @@ class AgentRunResponseSerializer(serializers.Serializer):
     playbook = serializers.JSONField(allow_null=True)
     metrics = serializers.JSONField(allow_null=True)
     entity_reputation = serializers.JSONField(allow_null=True)
+    playstore_search = serializers.JSONField(allow_null=True, required=False)
+    playstore_reviews = serializers.JSONField(allow_null=True, required=False)
+    catalog_reviews = serializers.JSONField(allow_null=True, required=False)
     trace = serializers.JSONField()
 
 
