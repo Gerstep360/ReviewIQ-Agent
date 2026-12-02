@@ -198,6 +198,22 @@ REVIEWIQ_TRACE_MAX_CHARACTERS = 12000
 REVIEWIQ_QUEUE_TIMEOUT_SECONDS = 2.0
 DATA_UPLOAD_MAX_MEMORY_SIZE = 64 * 1024
 
+# Configuración del Agente IA (NVIDIA NIM / OpenAI-compatible)
+NVIDIA_API_KEY = (
+    os.environ.get('NVIDIA_API_KEY', '').strip()
+    or os.environ.get('OPENAI_API_KEY', '').strip()
+    or os.environ.get('GROQ_API_KEY', '').strip()
+    or os.environ.get('OPENROUTER_API_KEY', '').strip()
+)
+NVIDIA_BASE_URL = os.environ.get('NVIDIA_BASE_URL', 'https://integrate.api.nvidia.com/v1').strip()
+NVIDIA_MODEL = os.environ.get('NVIDIA_MODEL', 'nvidia/nemotron-3.5-lightning-30b-a3b').strip()
+NVIDIA_ROUTER_MODEL = os.environ.get('NVIDIA_ROUTER_MODEL', '').strip() or NVIDIA_MODEL
+AGENT_MAX_TOOL_CALLS = max(1, int(os.environ.get('AGENT_MAX_TOOL_CALLS', '4')))
+AGENT_LLM_TIMEOUT_SECONDS = float(os.environ.get('AGENT_LLM_TIMEOUT_SECONDS', '45'))
+AGENT_LOG_FILE = Path(os.environ.get('AGENT_LOG_FILE', BASE_DIR / 'logs' / 'agent_runs.jsonl'))
+if not AGENT_LOG_FILE.is_absolute():
+    AGENT_LOG_FILE = BASE_DIR / AGENT_LOG_FILE
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [],
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.AllowAny'],
@@ -229,6 +245,7 @@ LOGGING = {
     'handlers': {'console': {'class': 'logging.StreamHandler'}},
     'loggers': {
         'reviewiq.api': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        'reviewiq.agent': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
         'django.server': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
     },
 }

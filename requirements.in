@@ -13,4 +13,5 @@ psutil>=7,<8
 joblib>=1.4,<2
 threadpoolctl>=3.5,<4
 google-play-scraper>=1.2.7
+openai>=1.50
 es-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/es_core_news_sm-3.8.0/es_core_news_sm-3.8.0-py3-none-any.whl#sha256=e451a83d6df79b87e9eed0cb553f03e99e36a3bab18a7b79f0dcfd1fdf875e12
