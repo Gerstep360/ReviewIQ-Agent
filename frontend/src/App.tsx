@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getHealth, getMetrics, predict, traceNlp } from './api/client'
 import { Icon } from './components/Icon'
 import type { IconName } from './components/Icon'
+import { AuthModal } from './components/reviewComponents/AuthModal'
 import { useAnalysis, useRemote } from './hooks/useRemote'
 import { reviewProblem } from './lib/format'
 import { AboutPage } from './pages/AboutPage'
@@ -11,7 +12,7 @@ import { NlpLabPage } from './pages/NlpLabPage'
 import { PredictPage } from './pages/PredictPage'
 import { ReputationPage } from './pages/reviewPage'
 import { VersusPage } from './pages/vsPage'
-import { AuthModal } from './components/reviewComponents/AuthModal'
+import { WelcomePage } from './pages/WelcomePage'
 import type { UserSession } from './types/reviewHome'
 import './App.css'
 
@@ -23,19 +24,20 @@ interface NavItem {
 }
 
 const navigation: NavItem[] = [
-  { id: 'agente', name: 'Agente IA', icon: 'agent' },
-  { id: 'reputacion', name: 'Reputación & Semáforo', icon: 'chart' },
-  { id: 'versus', name: 'Comparativa Versus', icon: 'analyze' },
-  { id: 'prediccion', name: 'Predicción Clásica', icon: 'star', adminOnly: true },
-  { id: 'laboratorio', name: 'Laboratorio NLP', icon: 'nlp', adminOnly: true },
-  { id: 'modelos', name: 'Modelos y métricas', icon: 'chart', adminOnly: true },
-  { id: 'metodologia', name: 'Metodología', icon: 'book', adminOnly: true },
+  { id: 'welcome', name: 'WELCOME', icon: 'star' },
+  { id: 'agente', name: 'AGENTE IA', icon: 'agent' },
+  { id: 'reputacion', name: 'REPUTACIÓN', icon: 'chart' },
+  { id: 'versus', name: 'VERSUS', icon: 'analyze' },
+  { id: 'prediccion', name: 'PREDICCIÓN', icon: 'star', adminOnly: true },
+  { id: 'laboratorio', name: 'NLP LAB', icon: 'nlp', adminOnly: true },
+  { id: 'modelos', name: 'MODELOS', icon: 'chart', adminOnly: true },
+  { id: 'metodologia', name: 'METODOLOGÍA', icon: 'book', adminOnly: true },
 ]
 
-const currentPage = () =>
-  navigation.some((item) => item.id === window.location.hash.replace(/^#\/?/, ''))
-    ? window.location.hash.replace(/^#\/?/, '')
-    : 'reputacion'
+const currentPage = () => {
+  const hash = window.location.hash.replace(/^#\/?/, '')
+  return navigation.some((item) => item.id === hash) ? hash : 'welcome'
+}
 
 function App() {
   const [page, setPage] = useState(currentPage)
@@ -52,6 +54,16 @@ function App() {
     return guardada ? JSON.parse(guardada) : null
   })
   const [authModalOpen, setAuthModalOpen] = useState(false)
+  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login')
+
+  const openAuth = (registerMode = false) => {
+    setAuthInitialMode(registerMode ? 'register' : 'login')
+    setAuthModalOpen(true)
+  }
+
+  const navigateTo = (pageId: string) => {
+    window.location.hash = `/${pageId}`
+  }
 
   const handleAuthSuccess = (u: UserSession) => {
     setUser(u)
@@ -63,14 +75,14 @@ function App() {
     localStorage.removeItem('reviewiq_session')
     const activeItem = navigation.find((item) => item.id === page)
     if (activeItem?.adminOnly) {
-      window.location.hash = '/reputacion'
+      window.location.hash = '/welcome'
     }
   }
 
   useEffect(() => {
     const activeItem = navigation.find((item) => item.id === page)
     if (activeItem?.adminOnly && user?.role !== 'admin') {
-      window.location.hash = '/reputacion'
+      window.location.hash = '/welcome'
     }
   }, [user, page])
 
@@ -81,7 +93,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    document.title = `${navigation.find((item) => item.id === page)?.name} · ReviewIQ`
+    document.title = `${navigation.find((item) => item.id === page)?.name ?? 'WELCOME'} · ReviewIQ-Agent`
     window.scrollTo({ top: 0 })
     document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
   }, [page])
@@ -129,160 +141,58 @@ function App() {
 
   const online = Boolean(health.data)
   const statusLabel = health.pending
-    ? 'Comprobando servicio'
+    ? 'COMPROBANDO'
     : online
-      ? 'API conectada'
+      ? 'API CONECTADA'
       : health.error?.code === 'model_unavailable'
-        ? 'Modelo no disponible'
-        : 'Sin conexión'
+        ? 'MODELO CAÍDO'
+        : 'SIN CONEXIÓN'
+
+  const visibleNav = navigation.filter((item) => !item.adminOnly || user?.role === 'admin')
 
   return (
-    <div className="app-shell">
+    <div className="opal-viewport">
       <a className="skip-link" href="#main-content">
         Saltar al contenido
       </a>
 
-      {/* Barra Lateral (Sidebar) */}
-      <aside className="sidebar">
-        <a href="#/reputacion" className="brand" aria-label="ReviewIQ, ir a inicio">
-          <span className="brand-symbol">
-            <Icon name="star" />
-          </span>
-          <span>
-            Review<span className="brand-iq">IQ</span>
-            <small>Análisis de reseñas</small>
-          </span>
-        </a>
+      <div className="opal-frame">
+        {/* Barra Superior Minimalista estilo BlackOpal */}
+        <header className="opal-topbar">
+          <a href="#/welcome" className="opal-brand" aria-label="ReviewIQ-Agent, ir a bienvenida">
+            <span className="opal-brand-mark" aria-hidden="true">
+              ✳
+            </span>
+            <span className="opal-brand-name">REVIEWIQ</span>
+          </a>
 
-        <span className="nav-caption">ESPACIO DE ANÁLISIS</span>
-        <nav aria-label="Navegación principal">
-          {navigation.filter((item) => !item.adminOnly).map((item) => (
-            <a
-              key={item.id}
-              href={`#/${item.id}`}
-              aria-current={page === item.id ? 'page' : undefined}
-              className={page === item.id ? 'active' : ''}
-            >
-              <Icon name={item.icon} />
-              <span>{item.name}</span>
-            </a>
-          ))}
-
-          {user?.role === 'admin' && (
-            <>
-              <span className="nav-caption" style={{ marginTop: '20px' }}>PANEL TÉCNICO & NLP</span>
-              {navigation.filter((item) => item.adminOnly).map((item) => (
+          <nav className="opal-nav" aria-label="Navegación principal">
+            {visibleNav.map((item) => {
+              const active = page === item.id
+              return (
                 <a
                   key={item.id}
                   href={`#/${item.id}`}
-                  aria-current={page === item.id ? 'page' : undefined}
-                  className={page === item.id ? 'active' : ''}
+                  aria-current={active ? 'page' : undefined}
+                  className={`opal-nav-link ${active ? 'active' : ''}`}
                 >
-                  <Icon name={item.icon} />
+                  {active && <span className="opal-nav-dot" aria-hidden="true">•</span>}
                   <span>{item.name}</span>
                 </a>
-              ))}
-            </>
-          )}
-        </nav>
+              )
+            })}
+          </nav>
 
-        <div className="sidebar-bottom">
-          <div className="sidebar-domain">
-            <span>1</span>
-            <span>2</span>
-            <span>3</span>
-            <span>4</span>
-            <span>
-              5<Icon name="star" />
-            </span>
-          </div>
-          <strong>Diagnóstico Comercial</strong>
-          <p>
-            NLP dimensional en español.
-            <br />
-            Semáforo de reputación en vivo.
-          </p>
-          <span className="academic-label">PROYECTO ACADÉMICO</span>
-        </div>
-      </aside>
-
-      {/* Área de Trabajo */}
-      <div className="workspace">
-        <header className="topbar">
-          <div className="breadcrumb">
-            <span>ReviewIQ</span>
-            <span aria-hidden="true">/</span>
-            <strong>{navigation.find((item) => item.id === page)?.name}</strong>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            {/* Estado de Sesión (Login / Salir) */}
-            {user ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    letterSpacing: '0.5px',
-                    padding: '3px 8px',
-                    borderRadius: '4px',
-                    background: user.role === 'admin' ? 'var(--accent-soft)' : '#fef7ea',
-                    color: user.role === 'admin' ? 'var(--accent)' : 'var(--gold)',
-                    border: `1px solid ${user.role === 'admin' ? 'var(--accent)' : 'var(--gold)'}33`,
-                  }}
-                >
-                  {user.role === 'admin' ? 'ADMINISTRADOR' : 'USUARIO'}
-                </span>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ink)' }}>
-                  {user.nombre}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  style={{
-                    background: 'none',
-                    border: '1px solid var(--line)',
-                    padding: '4px 10px',
-                    borderRadius: '4px',
-                    fontSize: '12px',
-                    color: 'var(--muted)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Salir
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                style={{
-                  background: 'var(--accent)',
-                  color: '#ffffff',
-                  border: 'none',
-                  padding: '6px 14px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Iniciar Sesión
-              </button>
-            )}
-
-            {/* Conexión API */}
-            <div className="connection">
+          <div className="opal-topbar-right">
+            <div className="opal-conn" title="Estado de conexión con Django REST API">
               <span
                 className={`connection-indicator ${health.pending ? 'checking' : online ? 'connected' : 'disconnected'}`}
                 aria-hidden="true"
               />
-              <span role="status">
-                {statusLabel}
-                {online && health.data?.mode === 'quick' && ' · Quick'}
-              </span>
+              <span role="status">{statusLabel}</span>
               <button
-                className="icon-button"
+                type="button"
+                className="opal-icon-btn"
                 disabled={health.pending}
                 onClick={() => {
                   void health.reload()
@@ -294,11 +204,53 @@ function App() {
                 <Icon name="refresh" />
               </button>
             </div>
+
+            {user ? (
+              <div className="opal-user-pill">
+                <span className={`opal-role ${user.role}`}>
+                  {user.role === 'admin' ? 'ADMIN' : 'USER'}
+                </span>
+                <span className="opal-username">{user.nombre}</span>
+                <button type="button" className="opal-logout-btn" onClick={handleLogout}>
+                  SALIR
+                </button>
+              </div>
+            ) : (
+              <div className="opal-auth-actions">
+                <button
+                  type="button"
+                  className="opal-signin-link"
+                  onClick={() => openAuth(false)}
+                >
+                  SIGN IN ↗
+                </button>
+                <button
+                  type="button"
+                  className="opal-register-btn"
+                  onClick={() => openAuth(true)}
+                >
+                  REGISTER
+                </button>
+              </div>
+            )}
           </div>
         </header>
 
-        {/* Contenido Principal de Cada Página */}
-        <main className="content" id="main-content" tabIndex={-1}>
+        {/* Área Principal */}
+        <main
+          className={`opal-main ${page === 'welcome' ? 'is-welcome' : ''}`}
+          id="main-content"
+          tabIndex={-1}
+        >
+          {page === 'welcome' && (
+            <WelcomePage
+              metrics={metrics.data}
+              user={user}
+              onNavigate={navigateTo}
+              onOpenAuth={openAuth}
+            />
+          )}
+
           {page === 'agente' && <AgentPage />}
 
           {page === 'reputacion' && (
@@ -347,27 +299,12 @@ function App() {
 
           {page === 'metodologia' && <AboutPage />}
         </main>
-
-        <footer className="app-footer">
-          <span>ReviewIQ · Módulo de Reputación y Diagnóstico Comercial</span>
-          <span>
-            {health.data ? (
-              <>
-                <span className="footer-mode">
-                  {health.data.mode === 'full' ? 'Modelo completo' : 'Modelo rápido experimental'}
-                </span>
-                <code>{health.data.model_id}</code>
-              </>
-            ) : (
-              'Servicio sin verificar'
-            )}
-          </span>
-        </footer>
       </div>
 
-      {/* Modal de Autenticación Global */}
+      {/* Modal de Autenticación (Login / Register) */}
       <AuthModal
         isOpen={authModalOpen}
+        initialMode={authInitialMode}
         onClose={() => setAuthModalOpen(false)}
         onSuccess={handleAuthSuccess}
       />
