@@ -54,10 +54,9 @@ def sincronizar_app_playstore(
             icono_url = info.get('icon')
         if not nombre:
             nombre = info.get('title', package_id).split(' - ')[0]
-        # Auto-inferir categoría desde Google Play si vino genérica o para verificar
-        categoria_detectada = mapear_categoria_playstore(info.get('genreId'), info.get('genre'), fallback=categoria)
-        if categoria_detectada:
-            categoria = categoria_detectada
+        # Auto-inferir categoría desde Google Play solo si no se especificó una personalizada
+        if not categoria or categoria == 'auto':
+            categoria = mapear_categoria_playstore(info.get('genreId'), info.get('genre'), fallback='delivery')
     except Exception as exc:
         logger.warning(f"No se pudo obtener metadatos de Play Store para {package_id}: {exc}")
 

@@ -16,7 +16,8 @@ from backend.api.exceptions import ModelBusy, ModelUnavailable
 from backend.api.service import model_service
 from backend.apps.agent.playbook import lookup_playbook
 from backend.apps.reviewiq.dimensions import calcular_semaforo_entidad, puntuar_dimensiones
-from backend.apps.reviewiq.models import DiagnosticoIQ, Entidad
+from backend.apps.reviewiq.models import ComentarioCrudo, DiagnosticoIQ, Entidad
+from backend.apps.reviewiq.scraper import mapear_categoria_playstore, sincronizar_app_playstore
 
 VALID_DIMENSIONS = {
     'atencion_cliente',
@@ -164,6 +165,98 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
                         'description': 'Nombre parcial o completo de la aplicación/empresa (opcional; vacío lista el catálogo).',
                     }
                 },
+                'additionalProperties': False,
+            },
+        },
+    },
+    'search_playstore_apps': {
+        'type': 'function',
+        'function': {
+            'name': 'search_playstore_apps',
+            'description': (
+                'Busca aplicaciones o juegos en Google Play Store en tiempo real '
+                '(ej. "juegos de estrategia", "Clash Royale", "PedidosYa", "banca") '
+                'y devuelve su package_id (app_id), título, género, calificación y desarrollador.'
+            ),
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'query': {
+                        'type': 'string',
+                        'description': 'Término de búsqueda de la aplicación, juego o categoría en Google Play.',
+                    },
+                    'limit': {
+                        'type': 'integer',
+                        'minimum': 1,
+                        'maximum': 15,
+                        'description': 'Cantidad máxima de resultados (por defecto 6).',
+                    },
+                },
+                'required': ['query'],
+                'additionalProperties': False,
+            },
+        },
+    },
+    'fetch_and_analyze_playstore_reviews': {
+        'type': 'function',
+        'function': {
+            'name': 'fetch_and_analyze_playstore_reviews',
+            'description': (
+                'Extrae comentarios reales en español de una aplicación en Google Play Store '
+                '(usando su package_id), los clasifica con el modelo real de ReviewIQ (1-5 estrellas + 5 dimensiones) '
+                'y opcionalmente los guarda en el catálogo bajo una categoría personalizada '
+                '(juegos, entretenimiento, delivery, banca_finanzas, compras, educacion, etc.).'
+            ),
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'package_id': {
+                        'type': 'string',
+                        'description': 'Identificador de paquete en Google Play (ej. com.supercell.clashroyale).',
+                    },
+                    'count': {
+                        'type': 'integer',
+                        'minimum': 1,
+                        'maximum': 30,
+                        'description': 'Cantidad de reseñas a analizar (entre 1 y 30, por defecto 10).',
+                    },
+                    'categoria': {
+                        'type': 'string',
+                        'description': 'Categoría donde guardar la app (ej. juegos, delivery, banca_finanzas, compras, entretenimiento, educacion, productividad, redes_sociales, auto).',
+                    },
+                    'save_to_catalog': {
+                        'type': 'boolean',
+                        'description': 'Si es true, guarda la app y sus comentarios analizados en la base de datos de ReviewIQ.',
+                    },
+                },
+                'required': ['package_id'],
+                'additionalProperties': False,
+            },
+        },
+    },
+    'get_entity_reviews_from_catalog': {
+        'type': 'function',
+        'function': {
+            'name': 'get_entity_reviews_from_catalog',
+            'description': (
+                'Lee los comentarios guardados y sus diagnósticos de ReviewIQ desde la base de datos '
+                'para una aplicación o negocio registrado en el catálogo.'
+            ),
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'entity_name': {
+                        'type': 'string',
+                        'description': 'Nombre parcial o completo de la aplicación/empresa guardada.',
+                    },
+                    'limit': {
+                        'type': 'integer',
+                        'minimum': 1,
+                        'maximum': 25,
+                        'description': 'Cantidad máxima de comentarios a recuperar (por defecto 10).',
+                    },
+                },
+                'required': ['entity_name'],
                 'additionalProperties': False,
             },
         },
@@ -400,6 +493,197 @@ def tool_get_entity_reputation(entity_name: Any = '') -> dict[str, Any]:
     }
 
 
+def tool_search_playstore_apps(query: Any, limit: Any = 6) -> dict[str, Any]:
+    """Busca aplicaciones en Google Play Store en tiempo real."""
+    if not isinstance(query, str) or not query.strip():
+        raise ToolValidationError('El argumento "query" es obligatorio para buscar en Google Play.')
+    cleaned_query = query.strip()[:120]
+    try:
+        n_hits = max(1, min(int(limit or 6), 15))
+    except (TypeError, ValueError):
+        n_hits = 6
+
+    try:
+        from google_play_scraper import search as gps_search
+        raw_results = gps_search(cleaned_query, n_hits=n_hits, lang='es', country='bo')
+    except Exception as exc:
+        raise RuntimeError(f'Error al buscar en Google Play Store: {exc}') from exc
+
+    apps = []
+    for r in raw_results:
+        apps.append({
+            'package_id': r.get('appId'),
+            'title': r.get('title'),
+            'genre': r.get('genre'),
+            'score': r.get('score'),
+            'developer': r.get('developer'),
+            'installs': r.get('installs'),
+        })
+    return {
+        'query': cleaned_query,
+        'count': len(apps),
+        'apps': apps,
+    }
+
+
+def tool_fetch_and_analyze_playstore_reviews(
+    package_id: Any,
+    count: Any = 10,
+    categoria: Any = 'auto',
+    save_to_catalog: Any = False,
+    prediction_service=None,
+) -> dict[str, Any]:
+    """Extrae reseñas de Google Play, las clasifica con ReviewIQ y opcionalmente las guarda."""
+    if not isinstance(package_id, str) or not package_id.strip():
+        raise ToolValidationError('El argumento "package_id" es obligatorio (ej. com.whatsapp).')
+    pkg = package_id.strip()[:180]
+    try:
+        n_count = max(1, min(int(count or 10), 30))
+    except (TypeError, ValueError):
+        n_count = 10
+
+    cat_str = (str(categoria or 'auto')).strip().lower()
+    valid_cats = {c[0] for c in Entidad.CATEGORIAS}
+    if cat_str != 'auto' and cat_str not in valid_cats:
+        cat_str = 'auto'
+
+    save_flag = bool(save_to_catalog)
+
+    if save_flag:
+        try:
+            synced = sincronizar_app_playstore(
+                package_id=pkg,
+                categoria=cat_str,
+                cantidad=n_count,
+                pais='bo',
+            )
+        except Exception as exc:
+            raise PredictionServiceFailure(
+                f'No se pudo sincronizar y clasificar la app {pkg}: {exc}',
+                code='playstore_sync_error',
+            ) from exc
+
+        entidad = synced['entidad']
+        comentarios = list(
+            entidad.comentarios.select_related('diagnostico').order_by('-fecha_captura')[:10]
+        )
+        samples = [
+            {
+                'texto': c.texto[:220],
+                'estrellas_origen': c.estrellas_origen,
+                'estrellas_reviewiq': c.diagnostico.estrellas_predichas if hasattr(c, 'diagnostico') else None,
+                'sentimiento': c.diagnostico.sentimiento_global if hasattr(c, 'diagnostico') else None,
+            }
+            for c in comentarios
+        ]
+        return {
+            'saved_to_catalog': True,
+            'entity': {
+                'id': str(entidad.id),
+                'nombre': entidad.nombre,
+                'package_id': entidad.identificador_externo,
+                'categoria': entidad.categoria,
+                'categoria_label': entidad.get_categoria_display(),
+            },
+            'total_processed': synced['total_procesadas'],
+            'average_predicted_stars': synced['calificacion_promedio'],
+            'semaforo': synced['semaforo'],
+            'sample_reviews': samples,
+        }
+
+    # Modo análisis en tiempo real sin guardar en BD
+    from google_play_scraper import Sort, app as get_app_info, reviews as gps_reviews
+    try:
+        info = get_app_info(pkg, lang='es', country='bo')
+        app_title = info.get('title', pkg).split(' - ')[0]
+        inferred_cat = mapear_categoria_playstore(info.get('genreId'), info.get('genre'), fallback='delivery')
+        raw_reviews, _ = gps_reviews(pkg, lang='es', country='bo', sort=Sort.NEWEST, count=n_count)
+    except Exception as exc:
+        raise RuntimeError(f'Error al consultar Google Play Store para {pkg}: {exc}') from exc
+
+    texts = [(r.get('content') or '').strip() for r in raw_reviews if (r.get('content') or '').strip()]
+    if not texts:
+        return {
+            'saved_to_catalog': False,
+            'package_id': pkg,
+            'app_title': app_title,
+            'inferred_category': inferred_cat,
+            'total_analyzed': 0,
+            'sample_reviews': [],
+        }
+
+    service = prediction_service if prediction_service is not None else model_service
+    try:
+        with service.inference() as predictor:
+            preds = predictor.predict(texts)
+    except ModelUnavailable as exc:
+        raise PredictionServiceFailure(str(exc.detail), code='model_unavailable') from exc
+
+    samples = []
+    stars_sum = 0
+    for txt, raw_r, pred in zip(texts, raw_reviews, preds):
+        stars = int(pred['stars'])
+        stars_sum += stars
+        dims = puntuar_dimensiones(txt, stars, pred['probabilities'])
+        samples.append({
+            'texto': txt[:220],
+            'estrellas_playstore': int(raw_r.get('score', 3)),
+            'estrellas_reviewiq': stars,
+            'sentimiento': dims['sentimiento_global'],
+            'dimensiones': dims['dimensiones_detectadas'],
+        })
+
+    return {
+        'saved_to_catalog': False,
+        'package_id': pkg,
+        'app_title': app_title,
+        'inferred_category': inferred_cat,
+        'total_analyzed': len(samples),
+        'average_predicted_stars': round(stars_sum / len(samples), 2),
+        'sample_reviews': samples[:10],
+    }
+
+
+def tool_get_entity_reviews_from_catalog(entity_name: Any, limit: Any = 10) -> dict[str, Any]:
+    """Recupera comentarios guardados y diagnósticos de una app/entidad del catálogo."""
+    if not isinstance(entity_name, str) or not entity_name.strip():
+        raise ToolValidationError('El argumento "entity_name" es obligatorio.')
+    query = entity_name.strip()
+    try:
+        n_limit = max(1, min(int(limit or 10), 25))
+    except (TypeError, ValueError):
+        n_limit = 10
+
+    matched = Entidad.objects.filter(nombre__icontains=query).first()
+    if matched is None:
+        return {
+            'found': False,
+            'message': f"No se encontró ninguna entidad que coincida con '{query}' en el catálogo.",
+            'reviews': [],
+        }
+
+    qs = matched.comentarios.select_related('diagnostico').order_by('-fecha_captura')[:n_limit]
+    items = []
+    for c in qs:
+        diag = getattr(c, 'diagnostico', None)
+        items.append({
+            'texto': c.texto[:260],
+            'estrellas_origen': c.estrellas_origen,
+            'estrellas_reviewiq': diag.estrellas_predichas if diag else None,
+            'sentimiento': diag.sentimiento_global if diag else None,
+        })
+    return {
+        'found': True,
+        'entity': {
+            'id': str(matched.id),
+            'nombre': matched.nombre,
+            'categoria': matched.get_categoria_display(),
+        },
+        'count': len(items),
+        'reviews': items,
+    }
+
+
 def execute_tool(
     name: str,
     arguments: dict[str, Any],
@@ -429,5 +713,20 @@ def execute_tool(
         return tool_get_model_metrics(prediction_service=prediction_service)
     if name == 'get_entity_reputation':
         return tool_get_entity_reputation(arguments.get('entity_name', ''))
+    if name == 'search_playstore_apps':
+        return tool_search_playstore_apps(arguments.get('query'), arguments.get('limit', 6))
+    if name == 'fetch_and_analyze_playstore_reviews':
+        return tool_fetch_and_analyze_playstore_reviews(
+            arguments.get('package_id'),
+            arguments.get('count', 10),
+            arguments.get('categoria', 'auto'),
+            arguments.get('save_to_catalog', False),
+            prediction_service=prediction_service,
+        )
+    if name == 'get_entity_reviews_from_catalog':
+        return tool_get_entity_reviews_from_catalog(
+            arguments.get('entity_name'),
+            arguments.get('limit', 10),
+        )
 
     raise ToolValidationError(f"Herramienta desconocida: '{name}'.")

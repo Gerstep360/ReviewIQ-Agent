@@ -19,6 +19,12 @@ class Entidad(models.Model):
         ('supermercados', 'Supermercados y Retail'),
         ('salud', 'Salud y Farmacias'),
         ('servicios_publicos', 'Servicios Públicos y Trámites'),
+        ('juegos', 'Juegos y Gaming'),
+        ('compras', 'Compras y E-commerce'),
+        ('entretenimiento', 'Entretenimiento y Streaming'),
+        ('educacion', 'Educación'),
+        ('productividad', 'Productividad y Herramientas'),
+        ('redes_sociales', 'Redes Sociales'),
     ]
 
     FUENTES = [

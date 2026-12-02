@@ -35,6 +35,7 @@ from backend.apps.agent.tools import (
 VALID_ROUTES = {
     'review_diagnosis',
     'reputation_consult',
+    'playstore_ops',
     'need_more_info',
     'out_of_scope',
 }
@@ -48,17 +49,25 @@ ROUTE_ALLOWED_TOOLS: dict[str, list[str]] = {
     'reputation_consult': [
         'get_model_metrics',
         'get_entity_reputation',
+        'get_entity_reviews_from_catalog',
         'retrieve_response_playbook',
+    ],
+    'playstore_ops': [
+        'search_playstore_apps',
+        'fetch_and_analyze_playstore_reviews',
+        'get_entity_reputation',
+        'get_entity_reviews_from_catalog',
     ],
 }
 
 ROUTER_SYSTEM_PROMPT = """Eres el módulo Enrutador (Patrón 7 · Router y especialistas) de ReviewIQ-Agent, un asistente especializado EXCLUSIVAMENTE en:
 1. Analizar y diagnosticar reseñas comerciales de clientes en español (predecir 1 a 5 estrellas, detectar dimensiones afectadas y proponer respuesta comercial / plan de acción).
-2. Consultar las métricas reales del modelo clasificador de ReviewIQ (macro-F1, accuracy, MAE, comparación LogisticRegression vs MultinomialNB), la reputación/semáforo de entidades registradas en el catálogo o protocolos de respuesta comercial del playbook.
+2. Buscar aplicaciones en Google Play Store en tiempo real (juegos, delivery, finanzas, entretenimiento, etc.), extraer/clasificar sus comentarios con ReviewIQ y guardarlos en el catálogo por categoría.
+3. Consultar las métricas reales del modelo clasificador de ReviewIQ (macro-F1, accuracy, MAE, comparación LogisticRegression vs MultinomialNB), la reputación/semáforo o los comentarios guardados de entidades en el catálogo.
 
 Debes analizar la solicitud actual del usuario (considerando el historial si existe) y responder ÚNICAMENTE con un objeto JSON válido con estas claves exactas:
 {
-  "route": "review_diagnosis" | "reputation_consult" | "need_more_info" | "out_of_scope",
+  "route": "review_diagnosis" | "reputation_consult" | "playstore_ops" | "need_more_info" | "out_of_scope",
   "reason": "breve justificación técnica de por qué se eligió esta ruta",
   "review_text": "texto exacto de la reseña comercial a analizar si route es review_diagnosis, de lo contrario null",
   "entity_name": "nombre de aplicación/negocio mencionado si aplica, de lo contrario null",
@@ -68,8 +77,9 @@ Debes analizar la solicitud actual del usuario (considerando el historial si exi
 
 Reglas estrictas de enrutamiento:
 - Elige "review_diagnosis" SOLO si existe una reseña u opinión comercial concreta de un cliente para evaluar (ya sea en el mensaje actual o combinando con el historial).
-- Elige "need_more_info" si el usuario pide analizar una reseña, redactar respuesta a un cliente o evaluar una queja, PERO NO incluyó el texto de la reseña ni detalles suficientes. Nunca inventes una reseña.
-- Elige "reputation_consult" si el usuario pregunta por métricas del modelo de ReviewIQ, precisión, comparación LogisticRegression vs Naive Bayes, entidades del catálogo o protocolos del playbook comercial.
+- Elige "playstore_ops" si el usuario pide buscar apps o juegos en Google Play Store, ver/analizar comentarios en tiempo real de una app de Google Play, o guardar/sincronizar una app en una categoría (ej. juegos, delivery, entretenimiento, etc.).
+- Elige "reputation_consult" si el usuario pregunta por métricas del modelo de ReviewIQ, comparación LogisticRegression vs Naive Bayes, entidades del catálogo, comentarios ya guardados de una entidad o protocolos del playbook comercial.
+- Elige "need_more_info" si el usuario pide analizar una reseña, redactar respuesta a un cliente o evaluar una app, PERO NO incluyó el texto de la reseña ni el nombre de la app. Nunca inventes datos.
 - Elige "out_of_scope" si el tema es ajeno al dominio de ReviewIQ (recetas, matemáticas, clima, chistes, programación general, política, etc.).
 - Responde SOLO con el JSON, sin texto adicional fuera del objeto JSON."""
 
@@ -88,8 +98,18 @@ SPECIALIST_PROMPTS: dict[str, str] = {
         'Usa las herramientas disponibles para obtener datos reales antes de responder:\n'
         '- Usa `get_model_metrics` si preguntan por rendimiento, macro-F1, accuracy, MAE, clases o comparación de modelos.\n'
         '- Usa `get_entity_reputation` si preguntan por aplicaciones/negocios registrados o el catálogo.\n'
+        '- Usa `get_entity_reviews_from_catalog` si preguntan por los comentarios guardados de una entidad.\n'
         '- Usa `retrieve_response_playbook` si preguntan por protocolos de atención para un nivel de estrellas.\n'
         'Cuando tengas los resultados necesarios, responde brevemente "TOOLS_COMPLETED".'
+    ),
+    'playstore_ops': (
+        'Eres el Especialista en Google Play Store de ReviewIQ (Patrón 1 · Tool use). '
+        'Usa las herramientas disponibles para buscar aplicaciones, analizar comentarios reales o guardarlos en el catálogo:\n'
+        '1. Si no tienes el `package_id` exacto, llama primero a `search_playstore_apps(query)`.\n'
+        '2. Si el usuario quiere ver comentarios, analizarlos o guardarlos por categoría (ej. juegos, delivery, etc.), '
+        'llama a `fetch_and_analyze_playstore_reviews(package_id, count, categoria, save_to_catalog)`.\n'
+        '3. Si ya estaba guardada y solo piden revisar comentarios del catálogo, usa `get_entity_reviews_from_catalog`.\n'
+        'Cuando tengas los resultados, responde brevemente "TOOLS_COMPLETED".'
     ),
 }
 
@@ -110,8 +130,14 @@ SYNTHESIS_PROMPTS: dict[str, str] = {
         'Eres el módulo de Síntesis Final de ReviewIQ-Agent (Patrón 4 · Prompt chaining). '
         'Responde a la consulta del usuario en español basándote EXCLUSIVAMENTE en los datos reales '
         'devueltos por las herramientas (métricas congeladas del modelo, comparación LogisticRegression vs MultinomialNB, '
-        'entidades del catálogo o secciones del playbook). Cita las cifras exactas y el `model_id` o secciones correspondientes '
+        'entidades del catálogo, comentarios guardados o secciones del playbook). Cita las cifras exactas y el `model_id` o secciones correspondientes '
         'sin inventar valores.'
+    ),
+    'playstore_ops': (
+        'Eres el módulo de Síntesis Final de ReviewIQ-Agent (Patrón 4 · Prompt chaining). '
+        'Presenta de forma clara y estructurada en español los resultados reales obtenidos de Google Play Store '
+        'y del clasificador de ReviewIQ: aplicaciones encontradas (con su `package_id`), promedio de estrellas predichas, '
+        'resumen de comentarios reales analizados, categoría asignada y confirmación si se guardaron en el catálogo.'
     ),
 }
 
@@ -218,6 +244,9 @@ class ReviewIQAgent:
             'playbook': None,
             'metrics': None,
             'entity_reputation': None,
+            'playstore_search': None,
+            'playstore_reviews': None,
+            'catalog_reviews': None,
         }
 
         context_note = json.dumps(
@@ -353,7 +382,16 @@ class ReviewIQAgent:
                 break
             if (
                 route == 'reputation_consult'
-                and (collected['metrics'] is not None or collected['entity_reputation'] is not None)
+                and (
+                    collected['metrics'] is not None
+                    or collected['entity_reputation'] is not None
+                    or collected['catalog_reviews'] is not None
+                )
+            ):
+                break
+            if (
+                route == 'playstore_ops'
+                and (collected['playstore_reviews'] is not None or collected['catalog_reviews'] is not None)
             ):
                 break
 
@@ -455,6 +493,12 @@ class ReviewIQAgent:
             collected['metrics'] = result
         elif tool_name == 'get_entity_reputation':
             collected['entity_reputation'] = result
+        elif tool_name == 'search_playstore_apps':
+            collected['playstore_search'] = result
+        elif tool_name == 'fetch_and_analyze_playstore_reviews':
+            collected['playstore_reviews'] = result
+        elif tool_name == 'get_entity_reviews_from_catalog':
+            collected['catalog_reviews'] = result
 
     def _synthesize_response(
         self,
@@ -595,5 +639,8 @@ class ReviewIQAgent:
             'playbook': collected.get('playbook'),
             'metrics': collected.get('metrics'),
             'entity_reputation': collected.get('entity_reputation'),
+            'playstore_search': collected.get('playstore_search'),
+            'playstore_reviews': collected.get('playstore_reviews'),
+            'catalog_reviews': collected.get('catalog_reviews'),
             'trace': log_record,
         }
