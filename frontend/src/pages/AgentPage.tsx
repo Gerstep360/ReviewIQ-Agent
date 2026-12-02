@@ -163,10 +163,13 @@ export function AgentPage() {
     setActiveStage(1)
     if (!customPrompt) setInput('')
 
-    const history: AgentHistoryTurn[] = messages.slice(-6).map((item) => ({
-      role: item.role,
-      content: item.text,
-    }))
+    const history: AgentHistoryTurn[] = messages
+      .filter((item) => item.text.trim().length > 0)
+      .slice(-6)
+      .map((item) => ({
+        role: item.role,
+        content: item.text.trim().slice(0, 1500),
+      }))
 
     const userMsg: ChatItem = {
       id: `u-${Date.now()}`,

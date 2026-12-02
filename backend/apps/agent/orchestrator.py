@@ -371,6 +371,21 @@ class ReviewIQAgent:
                         'tool_call_id': call['id'],
                         'content': json.dumps({'error': str(exc)}, ensure_ascii=False),
                     })
+                except Exception as exc:
+                    elapsed_ms = (time.perf_counter() - started) * 1000
+                    trace.record_tool_call(
+                        name=tool_name,
+                        arguments=tool_args,
+                        status='error',
+                        duration_ms=elapsed_ms,
+                        error=f'{type(exc).__name__}: {exc}',
+                    )
+                    trace.record_error(stage='tool_execution', code=type(exc).__name__, message=str(exc))
+                    loop_messages.append({
+                        'role': 'tool',
+                        'tool_call_id': call['id'],
+                        'content': json.dumps({'error': str(exc)}, ensure_ascii=False),
+                    })
 
             # Si en review_diagnosis ya contamos con predicción, dimensiones y playbook, salir temprano.
             if (
