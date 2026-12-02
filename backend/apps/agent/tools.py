@@ -625,10 +625,13 @@ def tool_fetch_and_analyze_playstore_reviews(
         stars = int(pred['stars'])
         stars_sum += stars
         dims = puntuar_dimensiones(txt, stars, pred['probabilities'])
+        probs = pred['probabilities']
+        confianza = round(float(max(probs.values())), 4) if probs else 0.0
         samples.append({
             'texto': txt[:220],
             'estrellas_playstore': int(raw_r.get('score', 3)),
             'estrellas_reviewiq': stars,
+            'confianza': confianza,
             'sentimiento': dims['sentimiento_global'],
             'dimensiones': dims['dimensiones_detectadas'],
         })

@@ -8,7 +8,7 @@ from backend.api.serializers import StrictObjectSerializer
 
 class HistoryTurnSerializer(StrictObjectSerializer):
     role = serializers.ChoiceField(choices=['user', 'assistant'])
-    content = serializers.CharField(max_length=2000, trim_whitespace=True)
+    content = serializers.CharField(max_length=6000, trim_whitespace=True, allow_blank=True)
 
 
 class AgentRunRequestSerializer(StrictObjectSerializer):
