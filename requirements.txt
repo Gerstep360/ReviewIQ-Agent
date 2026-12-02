@@ -244,3 +244,4 @@ wrapt==2.5.1
 
 # The following packages are considered to be unsafe in a requirements file:
 # setuptools
+google-play-scraper>=1.2.7
