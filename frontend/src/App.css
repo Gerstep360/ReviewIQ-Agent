@@ -3747,3 +3747,50 @@
     opacity: 0;
   }
 }
+
+
+/* ==========================================================================
+   ANIMACIÓN DINÁMICA DE ESFERA WEBGL2 POR MENSAJE Y PREGUNTA
+   ========================================================================== */
+
+.agent-orb-badge.is-thinking {
+  box-shadow: 0 0 24px rgba(129, 140, 248, 0.45);
+  border-color: rgba(129, 140, 248, 0.7);
+}
+
+.orb-stage.agent {
+  width: 84px;
+  height: 84px;
+  position: relative;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 0 32px rgba(122, 102, 255, 0.35);
+}
+
+.live-orb-wrap.is-agent-stage {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+}
+
+.agent-msg-author-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.msg-orb-mini {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+}
+
+.msg-orb-mini .orb-stage.compact {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}

@@ -61,6 +61,18 @@ const STAGE_TEXT: Record<number, string> = {
   3: 'Patrón 4 · Encadenando síntesis verificable…',
 }
 
+function getOrbModeForResponse(res?: AgentRunResponse): number {
+  if (!res) return 1
+  if (res.status === 'prediction_error' || res.status === 'llm_error') return 2 // Molten metal
+  if (res.route === 'playstore_ops') return 3 // Orbital network
+  if (res.route === 'reputation_consult') return 0 // Liquid glass
+  if (res.route === 'review_diagnosis') {
+    const stars = res.prediction?.stars ?? 3
+    return stars <= 2 ? 2 : 0 // Crítico = Molten metal, Positivo/Neutro = Liquid glass
+  }
+  return 1 // Dark fluid
+}
+
 const AGENT_TOOLS_CATALOG = [
   {
     name: 'predict_review_stars',
@@ -117,6 +129,7 @@ export function AgentPage() {
   const [recentLogs, setRecentLogs] = useState<AgentTrace[]>([])
   const [selectedTrace, setSelectedTrace] = useState<AgentTrace | null>(null)
   const [showToolsCatalog, setShowToolsCatalog] = useState(false)
+  const [pulseKey, setPulseKey] = useState(0)
 
   useEffect(() => {
     void getAgentHealth()
@@ -161,6 +174,7 @@ export function AgentPage() {
     setError(null)
     setPending(true)
     setActiveStage(1)
+    setPulseKey((k) => k + 1)
     if (!customPrompt) setInput('')
 
     const history: AgentHistoryTurn[] = messages
@@ -187,6 +201,7 @@ export function AgentPage() {
         response: res,
       }
       setMessages((prev) => [...prev, assistantMsg])
+      setPulseKey((k) => k + 1)
       if (res.trace) {
         setSelectedTrace(res.trace)
         setRecentLogs((prev) => [res.trace, ...prev.filter((x) => x.run_id !== res.trace.run_id)].slice(0, 10))
@@ -208,16 +223,31 @@ export function AgentPage() {
     setError(null)
   }
 
+  const latestAssistant = [...messages].reverse().find((m) => m.role === 'assistant')?.response
+  const headerOrbMode = pending
+    ? activeStage === 1
+      ? 1
+      : activeStage === 2
+        ? 3
+        : 2
+    : getOrbModeForResponse(latestAssistant)
+  const typingTarget = {
+    x: input ? Math.sin(input.length * 0.25) * 0.45 : 0,
+    y: input ? Math.cos(input.length * 0.18) * 0.3 : 0,
+  }
+
   return (
     <div className="agent-page">
-      {/* Cabecera limpia con esfera WebGL2 líquida */}
+      {/* Cabecera limpia con esfera WebGL2 líquida reactiva */}
       <header className="agent-header-card glass-card">
         <div className="agent-header-left">
-          <div className="agent-orb-badge">
+          <div className={`agent-orb-badge ${pending ? 'is-thinking' : ''}`}>
             <ProceduralOrb
               variant="compact"
-              mode={pending ? (activeStage === 1 ? 1 : activeStage === 2 ? 3 : 0) : 1}
+              mode={headerOrbMode}
               active={pending}
+              pulseKey={pulseKey}
+              mouseTarget={typingTarget}
             />
           </div>
           <div>
@@ -342,9 +372,21 @@ export function AgentPage() {
                   className={`agent-msg agent-msg-${item.role} agent-msg-enter`}
                 >
                   <div className="agent-msg-header">
-                    <span className="agent-author-label">
-                      {item.role === 'user' ? 'Tú' : 'ReviewIQ'}
-                    </span>
+                    <div className="agent-msg-author-wrap">
+                      {item.role === 'assistant' && (
+                        <div className="msg-orb-mini">
+                          <ProceduralOrb
+                            variant="compact"
+                            mode={getOrbModeForResponse(item.response)}
+                            active={idx === messages.length - 1 && pending}
+                            pulseKey={idx === messages.length - 1 ? pulseKey : 0}
+                          />
+                        </div>
+                      )}
+                      <span className="agent-author-label">
+                        {item.role === 'user' ? 'Tú' : 'ReviewIQ'}
+                      </span>
+                    </div>
                     {item.response && (
                       <div className="agent-badges">
                         {item.response.route && (
@@ -502,14 +544,15 @@ export function AgentPage() {
               ))
             )}
 
-            {/* Feedback WebGL2 en vivo compacto */}
+            {/* Feedback WebGL2 en vivo animado cuando pregunta */}
             {pending && (
               <div className="agent-live-feedback" role="status" aria-live="polite">
-                <div className="live-orb-wrap">
+                <div className="live-orb-wrap is-agent-stage">
                   <ProceduralOrb
-                    variant="compact"
-                    mode={activeStage === 1 ? 1 : activeStage === 2 ? 3 : 0}
+                    variant="agent"
+                    mode={activeStage === 1 ? 1 : activeStage === 2 ? 3 : 2}
                     active={true}
+                    pulseKey={pulseKey}
                   />
                 </div>
                 <div className="live-feedback-info">

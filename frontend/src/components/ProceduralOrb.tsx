@@ -99,9 +99,10 @@ void main(){
 }`
 
 interface ProceduralOrbProps {
-  variant?: 'hero' | 'compact'
+  variant?: 'hero' | 'compact' | 'agent'
   mode?: number
   active?: boolean
+  pulseKey?: number
   mouseTarget?: { x: number; y: number }
   onRenderModeChange?: (label: string) => void
   className?: string
@@ -111,6 +112,7 @@ export function ProceduralOrb({
   variant = 'hero',
   mode = 0,
   active = false,
+  pulseKey = 0,
   mouseTarget,
   onRenderModeChange,
   className = '',
@@ -121,6 +123,7 @@ export function ProceduralOrb({
     toMode: mode,
     blend: 1,
     active,
+    boost: 0,
     tx: 0,
     ty: 0,
   })
@@ -138,6 +141,12 @@ export function ProceduralOrb({
       s.ty = mouseTarget.y
     }
   }, [mode, active, mouseTarget])
+
+  useEffect(() => {
+    if (pulseKey > 0) {
+      stateRef.current.boost = 1.0
+    }
+  }, [pulseKey])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -215,12 +224,17 @@ export function ProceduralOrb({
       if (document.hidden) return
 
       const s = stateRef.current
+      s.boost = Math.max(0, s.boost - dt * 0.75)
       if (!reduce) {
-        elapsed += dt * (s.active ? 2.6 : 1.0)
+        const speed = s.active ? 3.4 : 1.0 + s.boost * 2.2
+        elapsed += dt * speed
       }
-      s.blend = Math.min(1, s.blend + dt * 0.9)
-      px += (s.tx - px) * 0.04
-      py += (s.ty - py) * 0.04
+      s.blend = Math.min(1, s.blend + dt * (s.active ? 1.4 : 0.9))
+
+      const targetX = s.active ? Math.sin(elapsed * 1.15) * 0.65 : s.tx
+      const targetY = s.active ? Math.cos(elapsed * 0.85) * 0.45 : s.ty
+      px += (targetX - px) * 0.06
+      py += (targetY - py) * 0.06
 
       if (now - frame < 1000 / 45) return
       frame = now
