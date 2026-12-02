@@ -5,6 +5,7 @@ import type { IconName } from './components/Icon'
 import { useAnalysis, useRemote } from './hooks/useRemote'
 import { reviewProblem } from './lib/format'
 import { AboutPage } from './pages/AboutPage'
+import { AgentPage } from './pages/AgentPage'
 import { ModelsPage } from './pages/ModelsPage'
 import { NlpLabPage } from './pages/NlpLabPage'
 import { PredictPage } from './pages/PredictPage'
@@ -22,6 +23,7 @@ interface NavItem {
 }
 
 const navigation: NavItem[] = [
+  { id: 'agente', name: 'Agente IA', icon: 'agent' },
   { id: 'reputacion', name: 'Reputación & Semáforo', icon: 'chart' },
   { id: 'versus', name: 'Comparativa Versus', icon: 'analyze' },
   { id: 'prediccion', name: 'Predicción Clásica', icon: 'star', adminOnly: true },
@@ -297,6 +299,8 @@ function App() {
 
         {/* Contenido Principal de Cada Página */}
         <main className="content" id="main-content" tabIndex={-1}>
+          {page === 'agente' && <AgentPage />}
+
           {page === 'reputacion' && (
             <ReputationPage user={user} onAuthSuccess={handleAuthSuccess} />
           )}

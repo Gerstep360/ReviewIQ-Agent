@@ -1,5 +1,5 @@
 export type IconName =
-  'star' | 'analyze' | 'nlp' | 'chart' | 'book' | 'arrow' | 'refresh' | 'check' | 'close'
+  'star' | 'analyze' | 'nlp' | 'chart' | 'book' | 'arrow' | 'refresh' | 'check' | 'close' | 'agent'
 
 const paths: Record<IconName, string> = {
   star: 'm12 3 2.8 5.7 6.3.9-4.55 4.44 1.07 6.26L12 17.35l-5.62 2.95 1.07-6.26L2.9 9.6l6.3-.9L12 3Z',
@@ -11,6 +11,7 @@ const paths: Record<IconName, string> = {
   refresh: 'M20 7v5h-5 M4 17v-5h5 M6 6a8 8 0 0 1 13 3 M18 18a8 8 0 0 1-13-3',
   check: 'm5 12 4 4L19 6',
   close: 'm6 6 12 12 M18 6 6 18',
+  agent: 'M12 3v3 M7 8h10a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Zm2.5 5h.01 M14.5 13h.01 M9.5 16h5',
 }
 
 export function Icon({ name, className = '' }: { name: IconName; className?: string }) {
