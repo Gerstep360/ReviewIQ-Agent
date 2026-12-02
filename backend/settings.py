@@ -108,16 +108,42 @@ WSGI_APPLICATION = 'backend.wsgi.application'
 # Database: PostgreSQL
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('POSTGRES_DB', 'reviewiq_db'),
-        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
-        'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
-        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+_pg_host = os.environ.get('POSTGRES_HOST', '127.0.0.1')
+if _pg_host == 'localhost':
+    _pg_host = '127.0.0.1'
+_pg_port = os.environ.get('POSTGRES_PORT', '5432')
+_pg_db = os.environ.get('POSTGRES_DB', 'reviewiq_db')
+_pg_user = os.environ.get('POSTGRES_USER', 'postgres')
+_pg_password = os.environ.get('POSTGRES_PASSWORD', '')
+
+def _check_pg_available(host, port, timeout=0.8):
+    import socket
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout):
+            return True
+    except (socket.timeout, ConnectionRefusedError, OSError):
+        return False
+
+_use_sqlite_forced = os.environ.get('USE_SQLITE', 'False').lower() in ('true', '1')
+
+if not _use_sqlite_forced and _check_pg_available(_pg_host, _pg_port):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': _pg_db,
+            'USER': _pg_user,
+            'PASSWORD': _pg_password,
+            'HOST': _pg_host,
+            'PORT': _pg_port,
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 
