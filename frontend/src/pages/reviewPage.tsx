@@ -24,6 +24,10 @@ const CATEGORIA_LABELS: Record<string, string> = {
   telecom: 'Telecomunicaciones',
   compras: 'Compras',
   juegos: 'Juegos',
+  entretenimiento: 'Entretenimiento',
+  educacion: 'Educación',
+  productividad: 'Productividad',
+  redes_sociales: 'Redes Sociales',
 }
 
 interface ReputationPageProps {
@@ -218,6 +222,9 @@ export function ReputationPage({ user, onAuthSuccess }: ReputationPageProps) {
             { id: 'telecom', label: 'Telecomunicaciones' },
             { id: 'compras', label: 'Compras' },
             { id: 'juegos', label: 'Juegos' },
+            { id: 'entretenimiento', label: 'Entretenimiento' },
+            { id: 'educacion', label: 'Educación' },
+            { id: 'productividad', label: 'Productividad' },
           ].map((cat) => (
             <button
               key={cat.id}
