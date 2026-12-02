@@ -1,0 +1,109 @@
+"""Vistas REST para ejecutar ReviewIQ-Agent, consultar su estado y auditar logs."""
+
+from django.conf import settings
+from drf_spectacular.utils import OpenApiExample, extend_schema
+from rest_framework import status as http_status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from backend.api.serializers import ErrorSerializer
+from backend.api.service import model_service
+from backend.apps.agent.llm_client import NvidiaLLMClient
+from backend.apps.agent.logger import read_recent_logs
+from backend.apps.agent.orchestrator import ReviewIQAgent
+from backend.apps.agent.serializers import (
+    AgentHealthSerializer,
+    AgentRunRequestSerializer,
+    AgentRunResponseSerializer,
+)
+
+
+class AgentRunView(APIView):
+    """POST /api/v1/agent/run/ — Ejecuta el agente IA de ReviewIQ."""
+
+    @extend_schema(
+        summary='Ejecutar ReviewIQ-Agent sobre una solicitud del usuario',
+        tags=['Agente IA'],
+        request=AgentRunRequestSerializer,
+        responses={
+            200: AgentRunResponseSerializer,
+            400: ErrorSerializer,
+            500: ErrorSerializer,
+            503: AgentRunResponseSerializer,
+        },
+        examples=[
+            OpenApiExample(
+                'Diagnóstico de reseña (Patrón 7 + 1 + 4)',
+                value={
+                    'message': 'Analiza esta reseña de un cliente y dime cómo responder: "El pedido tardó dos horas, la comida llegó fría y nadie contestó en soporte."'
+                },
+                request_only=True,
+            ),
+            OpenApiExample(
+                'Consulta de métricas reales (Ruta alternativa)',
+                value={'message': '¿Qué métricas reales alcanza el clasificador de ReviewIQ y cómo compara con Naive Bayes?'},
+                request_only=True,
+            ),
+        ],
+    )
+    def post(self, request):
+        serializer = AgentRunRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        agent = ReviewIQAgent()
+        result = agent.run(
+            message=serializer.validated_data['message'],
+            history=serializer.validated_data.get('history', []),
+        )
+        code = (
+            http_status.HTTP_503_SERVICE_UNAVAILABLE
+            if result['status'] in ('prediction_error', 'llm_error')
+            else http_status.HTTP_200_OK
+        )
+        return Response(result, status=code)
+
+
+class AgentHealthView(APIView):
+    """GET /api/v1/agent/health/ — Verifica configuración del LLM y del predictor."""
+
+    @extend_schema(
+        summary='Estado y configuración del Agente IA',
+        tags=['Agente IA'],
+        responses={200: AgentHealthSerializer},
+    )
+    def get(self, request):
+        llm_client = NvidiaLLMClient()
+        predictor_ready = False
+        try:
+            model_service.require_predictor()
+            predictor_ready = True
+        except Exception:
+            predictor_ready = False
+
+        payload = {
+            'status': 'ok' if (llm_client.is_configured and predictor_ready) else 'degraded',
+            'llm_configured': llm_client.is_configured,
+            'llm_base_url': llm_client.base_url,
+            'llm_model': llm_client.model,
+            'router_model': llm_client.router_model,
+            'max_tool_calls': getattr(settings, 'AGENT_MAX_TOOL_CALLS', 4),
+            'predictor_ready': predictor_ready,
+            'model_id': model_service.model_id,
+        }
+        return Response(payload, status=http_status.HTTP_200_OK)
+
+
+class AgentLogsView(APIView):
+    """GET /api/v1/agent/logs/ — Devuelve las últimas trazas estructuradas del agente."""
+
+    @extend_schema(
+        summary='Consultar registros recientes de ejecución del Agente IA',
+        tags=['Agente IA'],
+    )
+    def get(self, request):
+        try:
+            limit = max(1, min(int(request.query_params.get('limit', 15)), 50))
+        except ValueError:
+            limit = 15
+        logs = read_recent_logs(limit=limit)
+        return Response({'count': len(logs), 'logs': logs}, status=http_status.HTTP_200_OK)

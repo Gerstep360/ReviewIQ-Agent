@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import NotFound
 from rest_framework.views import APIView
 
+from backend.apps.agent.views import AgentHealthView, AgentLogsView, AgentRunView
 from backend.apps.analytics.views import HealthView, MetricsView, TraceView
 from backend.apps.predictions.views import BatchPredictView, PredictView
 from backend.apps.reviewiq.views import (
@@ -47,6 +48,11 @@ urlpatterns = [
     # Rutas de Autenticación (Admin y Usuarios)
     path('reputation/auth/login/', LoginView.as_view(), name='reputation-auth-login'),
     path('reputation/auth/register/', RegisterView.as_view(), name='reputation-auth-register'),
+
+    # Rutas del Agente IA (ReviewIQ-Agent)
+    re_path(r'^agent/run/?$', AgentRunView.as_view(), name='agent-run'),
+    re_path(r'^agent/health/?$', AgentHealthView.as_view(), name='agent-health'),
+    re_path(r'^agent/logs/?$', AgentLogsView.as_view(), name='agent-logs'),
 
     # Captura de rutas desconocidas (siempre debe ir al final)
     re_path(r'^.*$', UnknownRouteView.as_view()),
