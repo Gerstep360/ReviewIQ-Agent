@@ -32,6 +32,11 @@ const DEMO_PROMPTS = [
       '¿Qué métricas reales alcanza el clasificador de ReviewIQ en evaluación y cómo se compara LogisticRegression contra MultinomialNB?',
   },
   {
+    label: 'Google Play · Juegos',
+    prompt:
+      'Busca el juego "Clash Royale" en Google Play, analiza sus últimos 8 comentarios reales con ReviewIQ y guárdalo en la categoría juegos.',
+  },
+  {
     label: 'Caso 3 · Incompleta',
     prompt: 'Por favor clasifica la reseña de mi cliente y redacta una respuesta comercial adecuada.',
   },
@@ -44,6 +49,7 @@ const DEMO_PROMPTS = [
 const ROUTE_LABELS: Record<string, string> = {
   review_diagnosis: 'Diagnóstico de Reseñas',
   reputation_consult: 'Métricas y Reputación',
+  playstore_ops: 'Google Play & Categorías',
   need_more_info: 'Requiere más datos',
   out_of_scope: 'Fuera de alcance',
 }
@@ -176,11 +182,15 @@ export function AgentPage() {
 
   return (
     <div className="agent-page">
-      {/* Cabecera limpia con esfera procedural viva */}
+      {/* Cabecera limpia con esfera WebGL2 líquida */}
       <header className="agent-header-card glass-card">
         <div className="agent-header-left">
           <div className="agent-orb-badge">
-            <ProceduralOrb variant="compact" active={pending} stage={activeStage} />
+            <ProceduralOrb
+              variant="compact"
+              mode={pending ? (activeStage === 1 ? 1 : activeStage === 2 ? 3 : 0) : 1}
+              active={pending}
+            />
           </div>
           <div>
             <div className="agent-status-line">
@@ -347,6 +357,42 @@ export function AgentPage() {
 
                   <div className="agent-msg-body">{renderFormattedText(item.text)}</div>
 
+                  {item.response?.playstore_search && item.response.playstore_search.apps.length > 0 && (
+                    <div className="agent-meta-strip">
+                      <span className="eyebrow">
+                        GOOGLE PLAY · {item.response.playstore_search.count} APPS ENCONTRADAS
+                      </span>
+                      <div className="agent-chip-row">
+                        {item.response.playstore_search.apps.slice(0, 5).map((app) => (
+                          <span key={app.package_id} className="agent-dim-chip">
+                            {app.title} (<code>{app.package_id}</code>)
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {item.response?.playstore_reviews && (
+                    <div className="agent-meta-strip">
+                      <span className="eyebrow">
+                        {item.response.playstore_reviews.saved_to_catalog
+                          ? `GUARDADO EN CATÁLOGO (${item.response.playstore_reviews.entity?.categoria_label ?? 'Categoría'})`
+                          : 'ANÁLISIS EN TIEMPO REAL DE GOOGLE PLAY'}
+                      </span>
+                      <div className="agent-chip-row">
+                        <span className="agent-pill status-ok">
+                          Promedio IA: {item.response.playstore_reviews.average_predicted_stars ?? '—'}★
+                        </span>
+                        <span className="agent-dim-chip">
+                          {item.response.playstore_reviews.total_processed ??
+                            item.response.playstore_reviews.total_analyzed ??
+                            0}{' '}
+                          reseñas analizadas
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
                   {item.response?.trace && (
                     <details className="agent-trace-details">
                       <summary>
@@ -370,10 +416,16 @@ export function AgentPage() {
               ))
             )}
 
-            {/* Feedback procedural en vivo compacto (sin saturar la pantalla) */}
+            {/* Feedback WebGL2 en vivo compacto */}
             {pending && (
               <div className="agent-live-feedback" role="status" aria-live="polite">
-                <ProceduralOrb variant="compact" active={true} stage={activeStage} />
+                <div className="live-orb-wrap">
+                  <ProceduralOrb
+                    variant="compact"
+                    mode={activeStage === 1 ? 1 : activeStage === 2 ? 3 : 0}
+                    active={true}
+                  />
+                </div>
                 <div className="live-feedback-info">
                   <div className="live-feedback-top">
                     <strong>{STAGE_TEXT[activeStage] ?? STAGE_TEXT[1]}</strong>

@@ -80,6 +80,50 @@ export interface AgentRunResponse {
   playbook: AgentPlaybook | null
   metrics: Record<string, unknown> | null
   entity_reputation: Record<string, unknown> | null
+  playstore_search?: {
+    query: string
+    count: number
+    apps: Array<{
+      package_id: string
+      title: string
+      genre: string
+      score: number | null
+      developer: string
+      installs?: string
+    }>
+  } | null
+  playstore_reviews?: {
+    saved_to_catalog: boolean
+    package_id?: string
+    app_title?: string
+    total_analyzed?: number
+    total_processed?: number
+    average_predicted_stars?: number | null
+    entity?: {
+      id: string
+      nombre: string
+      package_id: string
+      categoria: string
+      categoria_label: string
+    }
+    sample_reviews?: Array<{
+      texto: string
+      estrellas_origen?: number
+      estrellas_playstore?: number
+      estrellas_reviewiq: number | null
+      sentimiento: string | null
+    }>
+  } | null
+  catalog_reviews?: {
+    found: boolean
+    count?: number
+    reviews?: Array<{
+      texto: string
+      estrellas_origen?: number
+      estrellas_reviewiq: number | null
+      sentimiento: string | null
+    }>
+  } | null
   trace: AgentTrace
 }
 
