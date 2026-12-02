@@ -207,7 +207,12 @@ NVIDIA_API_KEY = (
 )
 NVIDIA_BASE_URL = os.environ.get('NVIDIA_BASE_URL', 'https://integrate.api.nvidia.com/v1').strip()
 NVIDIA_MODEL = os.environ.get('NVIDIA_MODEL', 'nvidia/nemotron-3.5-lightning-30b-a3b').strip()
-NVIDIA_ROUTER_MODEL = os.environ.get('NVIDIA_ROUTER_MODEL', '').strip() or NVIDIA_MODEL
+_router_model_env = os.environ.get('NVIDIA_ROUTER_MODEL', '').strip()
+NVIDIA_ROUTER_MODEL = (
+    _router_model_env
+    if (_router_model_env and not _router_model_env.startswith('nvapi-'))
+    else NVIDIA_MODEL
+)
 AGENT_MAX_TOOL_CALLS = max(1, int(os.environ.get('AGENT_MAX_TOOL_CALLS', '4')))
 AGENT_LLM_TIMEOUT_SECONDS = float(os.environ.get('AGENT_LLM_TIMEOUT_SECONDS', '45'))
 AGENT_LOG_FILE = Path(os.environ.get('AGENT_LOG_FILE', BASE_DIR / 'logs' / 'agent_runs.jsonl'))
