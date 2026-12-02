@@ -116,17 +116,27 @@ _pg_db = os.environ.get('POSTGRES_DB', 'reviewiq_db')
 _pg_user = os.environ.get('POSTGRES_USER', 'postgres')
 _pg_password = os.environ.get('POSTGRES_PASSWORD', '')
 
-def _check_pg_available(host, port, timeout=0.8):
+def _check_pg_available(host, port, dbname, user, password, timeout=1):
     import socket
     try:
-        with socket.create_connection((host, int(port)), timeout=timeout):
+        with socket.create_connection((host, int(port)), timeout=0.8):
+            pass
+        import psycopg
+        with psycopg.connect(
+            host=host,
+            port=int(port),
+            dbname=dbname,
+            user=user,
+            password=password,
+            connect_timeout=timeout,
+        ):
             return True
-    except (socket.timeout, ConnectionRefusedError, OSError):
+    except Exception:
         return False
 
 _use_sqlite_forced = os.environ.get('USE_SQLITE', 'False').lower() in ('true', '1')
 
-if not _use_sqlite_forced and _check_pg_available(_pg_host, _pg_port):
+if not _use_sqlite_forced and _check_pg_available(_pg_host, _pg_port, _pg_db, _pg_user, _pg_password):
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
