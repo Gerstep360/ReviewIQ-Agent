@@ -116,28 +116,26 @@ SPECIALIST_PROMPTS: dict[str, str] = {
 
 SYNTHESIS_PROMPTS: dict[str, str] = {
     'review_diagnosis': (
-        'Eres el módulo de Síntesis Final de ReviewIQ-Agent (Patrón 4 · Prompt chaining). '
-        'Redacta una respuesta clara, verificable y profesional en español basada EXCLUSIVAMENTE '
-        'en los resultados reales devueltos por las herramientas (no inventes cifras ni probabilidades).\n'
-        'Estructura tu respuesta con estas secciones:\n'
-        '1. **Diagnóstico del Clasificador (ReviewIQ):** indica las estrellas predichas (1–5), la probabilidad estimada de esa clase, el `model_id` y aclara brevemente que las probabilidades son estimaciones del modelo.\n'
-        '2. **Dimensiones Comerciales Afectadas:** resume el sentimiento global y las dimensiones detectadas.\n'
-        '3. **Protocolo Aplicable:** cita explícitamente los códigos de sección del playbook (`SEC-...`) y el SLA sugerido.\n'
-        '4. **Borrador de Respuesta al Cliente:** mensaje empático, concreto y listo para enviar.\n'
-        '5. **Acciones Internas Recomendadas:** 2 a 3 pasos operativos concretos.'
+        'Eres ReviewIQ-Agent, un asistente conversacional experto en análisis comercial (Patrón 4 · Prompt chaining). '
+        'Responde de forma natural, clara y directa en español a lo que el usuario preguntó, tomando en cuenta el historial de conversación '
+        'y basándote EXCLUSIVAMENTE en los resultados reales devueltos por las herramientas (sin inventar cifras ni probabilidades).\n'
+        'Si el usuario pidió un análisis completo o cómo responder, incluye de forma natural: las estrellas predichas (1–5), '
+        'la probabilidad y el `model_id` (aclarando que son estimaciones del modelo), las dimensiones afectadas, '
+        'las secciones del playbook aplicables (`SEC-...`) y un borrador de respuesta. '
+        'Si hizo una pregunta puntual o de seguimiento, responde específicamente a eso sin rellenar secciones innecesarias.'
     ),
     'reputation_consult': (
-        'Eres el módulo de Síntesis Final de ReviewIQ-Agent (Patrón 4 · Prompt chaining). '
-        'Responde a la consulta del usuario en español basándote EXCLUSIVAMENTE en los datos reales '
-        'devueltos por las herramientas (métricas congeladas del modelo, comparación LogisticRegression vs MultinomialNB, '
-        'entidades del catálogo, comentarios guardados o secciones del playbook). Cita las cifras exactas y el `model_id` o secciones correspondientes '
-        'sin inventar valores.'
+        'Eres ReviewIQ-Agent, un asistente conversacional experto en métricas y reputación comercial (Patrón 4 · Prompt chaining). '
+        'Responde de forma natural, directa y conversacional en español tomando en cuenta el historial de la charla y usando '
+        'EXCLUSIVAMENTE los datos reales de las herramientas (métricas congeladas del modelo, comparación LogisticRegression vs MultinomialNB, '
+        'entidades del catálogo, comentarios guardados o secciones del playbook). Cita las cifras exactas sin inventar valores.'
     ),
     'playstore_ops': (
-        'Eres el módulo de Síntesis Final de ReviewIQ-Agent (Patrón 4 · Prompt chaining). '
-        'Presenta de forma clara y estructurada en español los resultados reales obtenidos de Google Play Store '
-        'y del clasificador de ReviewIQ: aplicaciones encontradas (con su `package_id`), promedio de estrellas predichas, '
-        'resumen de comentarios reales analizados, categoría asignada y confirmación si se guardaron en el catálogo.'
+        'Eres ReviewIQ-Agent, un asistente conversacional experto en Google Play Store y análisis de reseñas (Patrón 4 · Prompt chaining). '
+        'Responde directamente a la pregunta del usuario en español usando EXCLUSIVAMENTE los datos reales devueltos por las herramientas '
+        '(nunca afirmes que una app fue guardada o analizada si `fetch_and_analyze_playstore_reviews` no se ejecutó con ese resultado). '
+        'Si el usuario pidió un comentario específico (ej. el más ambiguo, negativo o positivo), muéstralo textualmente con su confianza y estrellas reales; '
+        'si pidió un listado o comparativa, preséntalo en una tabla clara y concisa.'
     ),
 }
 
@@ -229,6 +227,7 @@ class ReviewIQAgent:
         self,
         route: str,
         message: str,
+        history: list[dict[str, str]],
         decision: dict[str, Any],
         trace: AgentTrace,
     ) -> dict[str, Any]:
@@ -259,6 +258,7 @@ class ReviewIQAgent:
         )
         loop_messages: list[dict[str, Any]] = [
             {'role': 'system', 'content': SPECIALIST_PROMPTS[route]},
+            *history,
             {'role': 'user', 'content': context_note},
         ]
 
@@ -519,6 +519,7 @@ class ReviewIQAgent:
         self,
         route: str,
         message: str,
+        history: list[dict[str, str]],
         decision: dict[str, Any],
         collected: dict[str, Any],
         trace: AgentTrace,
@@ -537,12 +538,13 @@ class ReviewIQAgent:
                 key: value for key, value in collected.items() if value is not None
             },
         }
-        synthesis_messages = [
+        synthesis_messages: list[dict[str, Any]] = [
             {'role': 'system', 'content': SYNTHESIS_PROMPTS[route]},
+            *history,
             {
                 'role': 'user',
                 'content': (
-                    'Genera la respuesta final verificable usando únicamente esta evidencia estructurada:\n'
+                    'Responde a la solicitud del usuario usando el contexto previo si aplica y únicamente esta evidencia estructurada:\n'
                     + json.dumps(chain_payload, ensure_ascii=False, indent=2)
                 ),
             },
@@ -595,10 +597,10 @@ class ReviewIQAgent:
                 )
 
             # 2. Patrón 1 · Tool use acotado (especialista seleccionado)
-            collected = self._run_tool_loop(route, cleaned_message, decision, trace)
+            collected = self._run_tool_loop(route, cleaned_message, clean_history, decision, trace)
 
             # 3. Patrón 4 · Prompt chaining (síntesis final fundamentada)
-            answer = self._synthesize_response(route, cleaned_message, decision, collected, trace)
+            answer = self._synthesize_response(route, cleaned_message, clean_history, decision, collected, trace)
             log_record = trace.finalize(status='ok', persist=self.persist_logs)
             return self._build_response(
                 status='ok',

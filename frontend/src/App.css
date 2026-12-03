@@ -3794,3 +3794,184 @@
   height: 26px;
   border-radius: 50%;
 }
+
+/* ==========================================================================
+   CHAT CONVERSACIONAL ESPACIOSO, POPOVER / Y @ Y ANIMACIONES 3D SUAVES
+   ========================================================================== */
+
+.agent-workbench.chat-focused {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.agent-workbench.with-history {
+  grid-template-columns: minmax(0, 1.65fr) minmax(290px, 0.85fr);
+}
+
+.agent-ghost-btn.is-active {
+  border-color: rgba(129, 140, 248, 0.6);
+  background: rgba(99, 102, 241, 0.16);
+  color: #ffffff;
+}
+
+.agent-empty-3d {
+  padding: 46px 24px;
+}
+
+.agent-empty-orb {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  animation: orb-float-3d 5.5s ease-in-out infinite;
+}
+
+@keyframes orb-float-3d {
+  0%, 100% {
+    transform: perspective(600px) translateY(0px) rotateX(0deg) rotateY(0deg);
+  }
+  50% {
+    transform: perspective(600px) translateY(-7px) rotateX(6deg) rotateY(-6deg);
+  }
+}
+
+.agent-msg-enter {
+  animation: chat-card-3d-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center bottom;
+}
+
+@keyframes chat-card-3d-enter {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) translateY(16px) rotateX(7deg) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) translateY(0) rotateX(0deg) scale(1);
+  }
+}
+
+.agent-msg-user {
+  justify-self: end;
+  max-width: min(82%, 680px);
+  background: linear-gradient(145deg, rgba(99, 102, 241, 0.18), rgba(56, 189, 248, 0.08));
+  border-color: rgba(129, 140, 248, 0.32);
+}
+
+.agent-msg-assistant {
+  justify-self: stretch;
+}
+
+.agent-form {
+  position: relative;
+}
+
+.agent-slash-popover {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 30;
+  border-radius: 14px;
+  border: 1px solid rgba(129, 140, 248, 0.4);
+  background: rgba(11, 14, 24, 0.96);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+  animation: popover-3d-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes popover-3d-in {
+  from {
+    opacity: 0;
+    transform: perspective(700px) translateY(8px) rotateX(6deg) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(700px) translateY(0) rotateX(0deg) scale(1);
+  }
+}
+
+.agent-slash-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.agent-slash-list {
+  display: grid;
+  gap: 4px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+
+.agent-slash-item {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.agent-slash-item:hover,
+.agent-slash-item.is-selected {
+  background: rgba(99, 102, 241, 0.18);
+  border-color: rgba(129, 140, 248, 0.45);
+  transform: translateX(2px);
+}
+
+.agent-slash-item code {
+  font-size: 12px;
+  font-weight: 600;
+  color: #a5b4fc;
+}
+
+.agent-slash-item span {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agent-form-hints {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-hint-chip {
+  font-size: 11px;
+  font-family: var(--mono);
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 2px 9px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.agent-hint-chip:hover {
+  color: #ffffff;
+  border-color: rgba(129, 140, 248, 0.55);
+  background: rgba(99, 102, 241, 0.14);
+}
