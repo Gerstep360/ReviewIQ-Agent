@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getAgentHealth, getAgentLogs, runAgent } from '../api/agentApi'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
@@ -20,6 +20,115 @@ interface ChatItem {
   text: string
   response?: AgentRunResponse
 }
+
+interface AutocompleteOption {
+  id: string
+  trigger: '/' | '@'
+  label: string
+  desc: string
+  insertText: string
+  action?: 'clear'
+}
+
+const STORAGE_KEY = 'reviewiq_agent_chat_v1'
+
+const SLASH_COMMANDS: AutocompleteOption[] = [
+  {
+    id: '/diagnostico',
+    trigger: '/',
+    label: '/diagnostico',
+    desc: 'Analiza una reseña con ML, 5 dimensiones y propone respuesta comercial',
+    insertText: 'Analiza esta reseña y propón una respuesta comercial: "',
+  },
+  {
+    id: '/playstore',
+    trigger: '/',
+    label: '/playstore',
+    desc: 'Busca una app en Google Play, analiza comentarios y guárdala por categoría',
+    insertText: 'Busca en Google Play "',
+  },
+  {
+    id: '/metricas',
+    trigger: '/',
+    label: '/metricas',
+    desc: 'Consulta Accuracy, Macro-F1, MAE y comparación de modelos reales',
+    insertText: '¿Qué métricas reales alcanza el clasificador de ReviewIQ y cómo se compara LogisticRegression vs MultinomialNB?',
+  },
+  {
+    id: '/catalogo',
+    trigger: '/',
+    label: '/catalogo',
+    desc: 'Consulta las apps registradas y su semáforo de reputación',
+    insertText: '¿Qué aplicaciones tenemos registradas en el catálogo y cómo está su reputación?',
+  },
+  {
+    id: '/limpiar',
+    trigger: '/',
+    label: '/limpiar',
+    desc: 'Reinicia la conversación actual y limpia la memoria de sesión',
+    insertText: '',
+    action: 'clear',
+  },
+]
+
+const AT_TOOLS: AutocompleteOption[] = [
+  {
+    id: '@predict_review_stars',
+    trigger: '@',
+    label: '@predict_review_stars',
+    desc: 'Predice estrellas (1–5★) y probabilidades con el modelo ML',
+    insertText: '@predict_review_stars ',
+  },
+  {
+    id: '@analyze_review_dimensions',
+    trigger: '@',
+    label: '@analyze_review_dimensions',
+    desc: 'Evalúa las 5 dimensiones: Atención, Envío, Calidad, Precio y UX',
+    insertText: '@analyze_review_dimensions ',
+  },
+  {
+    id: '@retrieve_response_playbook',
+    trigger: '@',
+    label: '@retrieve_response_playbook',
+    desc: 'Recupera protocolo oficial y plantilla del playbook comercial',
+    insertText: '@retrieve_response_playbook ',
+  },
+  {
+    id: '@search_playstore_apps',
+    trigger: '@',
+    label: '@search_playstore_apps',
+    desc: 'Busca aplicaciones y juegos en vivo en Google Play Store',
+    insertText: '@search_playstore_apps ',
+  },
+  {
+    id: '@fetch_and_analyze_playstore_reviews',
+    trigger: '@',
+    label: '@fetch_and_analyze_playstore_reviews',
+    desc: 'Extrae comentarios de Play Store, los clasifica y los guarda en catálogo',
+    insertText: '@fetch_and_analyze_playstore_reviews ',
+  },
+  {
+    id: '@get_entity_reputation',
+    trigger: '@',
+    label: '@get_entity_reputation',
+    desc: 'Consulta el semáforo 5D de una app guardada en el catálogo',
+    insertText: '@get_entity_reputation ',
+  },
+  {
+    id: '@get_entity_reviews_from_catalog',
+    trigger: '@',
+    label: '@get_entity_reviews_from_catalog',
+    desc: 'Lee reseñas reales guardadas de una app del catálogo',
+    insertText: '@get_entity_reviews_from_catalog ',
+  },
+  {
+    id: '@get_model_metrics',
+    trigger: '@',
+    label: '@get_model_metrics',
+    desc: 'Obtiene métricas de evaluación reales del clasificador ML',
+    insertText: '@get_model_metrics ',
+  },
+]
 
 const DEMO_PROMPTS = [
   {
@@ -56,71 +165,37 @@ const ROUTE_LABELS: Record<string, string> = {
 }
 
 const STAGE_TEXT: Record<number, string> = {
-  1: 'Patrón 7 · Enrutando intención con LLM…',
-  2: 'Patrón 1 · Ejecutando clasificador ML y herramientas…',
-  3: 'Patrón 4 · Encadenando síntesis verificable…',
+  1: 'Analizando intención y contexto…',
+  2: 'Ejecutando herramientas y clasificador ML…',
+  3: 'Redactando respuesta verificable…',
+}
+
+function loadStoredMessages(): ChatItem[] {
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
 }
 
 function getOrbModeForResponse(res?: AgentRunResponse): number {
   if (!res) return 1
-  if (res.status === 'prediction_error' || res.status === 'llm_error') return 2 // Molten metal
-  if (res.route === 'playstore_ops') return 3 // Orbital network
-  if (res.route === 'reputation_consult') return 0 // Liquid glass
+  if (res.status === 'prediction_error' || res.status === 'llm_error') return 2
+  if (res.route === 'playstore_ops') return 3
+  if (res.route === 'reputation_consult') return 0
   if (res.route === 'review_diagnosis') {
     const stars = res.prediction?.stars ?? 3
-    return stars <= 2 ? 2 : 0 // Crítico = Molten metal, Positivo/Neutro = Liquid glass
+    return stars <= 2 ? 2 : 0
   }
-  return 1 // Dark fluid
+  return 1
 }
-
-const AGENT_TOOLS_CATALOG = [
-  {
-    name: 'predict_review_stars',
-    title: 'Clasificador 1–5★',
-    desc: 'Predice estrellas y probabilidades reales con el modelo del 1er parcial.',
-    sample: 'Analiza esta reseña: "El pedido llegó tarde pero el soporte fue amable."',
-  },
-  {
-    name: 'analyze_review_dimensions',
-    title: 'Semáforo 5 Dimensiones',
-    desc: 'Detecta Atención, Envío, Calidad, Precio y UX/Bugs.',
-    sample: 'Evalúa esta queja: "La app se cierra al pagar y nadie responde en chat."',
-  },
-  {
-    name: 'retrieve_response_playbook',
-    title: 'Playbook Comercial',
-    desc: 'Propone respuesta empática y protocolo oficial (SEC-SEV / SEC-DIM).',
-    sample: '¿Qué protocolo del playbook aplica para una reseña crítica de 1 estrella por envío?',
-  },
-  {
-    name: 'search_playstore_apps',
-    title: 'Buscar en Google Play',
-    desc: 'Busca apps o juegos en vivo en Google Play Store.',
-    sample: 'Busca aplicaciones de juegos de estrategia en Google Play Store.',
-  },
-  {
-    name: 'fetch_and_analyze_playstore_reviews',
-    title: 'Importar y Clasificar Play Store',
-    desc: 'Extrae comentarios de Play Store, los clasifica y los guarda por categoría.',
-    sample: 'Busca "Clash Royale" en Google Play, analiza 8 comentarios y guárdalo en juegos.',
-  },
-  {
-    name: 'get_entity_reputation',
-    title: 'Catálogo y Comentarios Guardados',
-    desc: 'Consulta el semáforo 5D y comentarios ya guardados de cualquier app.',
-    sample: '¿Qué aplicaciones tenemos registradas en el catálogo y cómo está su reputación?',
-  },
-  {
-    name: 'get_model_metrics',
-    title: 'Métricas del Modelo ML',
-    desc: 'Consulta Accuracy, Macro-F1, MAE y comparación LR vs Naive Bayes.',
-    sample: '¿Qué métricas reales alcanza LogisticRegression frente a MultinomialNB?',
-  },
-]
 
 export function AgentPage() {
   const [input, setInput] = useState('')
-  const [messages, setMessages] = useState<ChatItem[]>([])
+  const [messages, setMessages] = useState<ChatItem[]>(loadStoredMessages)
   const [pending, setPending] = useState(false)
   const [elapsedSec, setElapsedSec] = useState(0)
   const [activeStage, setActiveStage] = useState(0)
@@ -128,8 +203,13 @@ export function AgentPage() {
   const [agentHealth, setAgentHealth] = useState<AgentHealth | null>(null)
   const [recentLogs, setRecentLogs] = useState<AgentTrace[]>([])
   const [selectedTrace, setSelectedTrace] = useState<AgentTrace | null>(null)
-  const [showToolsCatalog, setShowToolsCatalog] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
   const [pulseKey, setPulseKey] = useState(0)
+  const [menuIndex, setMenuIndex] = useState(0)
+  const [menuDismissed, setMenuDismissed] = useState(false)
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const threadEndRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     void getAgentHealth()
@@ -137,6 +217,20 @@ export function AgentPage() {
       .catch(() => setAgentHealth(null))
     void refreshLogs()
   }, [])
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-20)))
+    } catch {
+      // Ignora errores de cuota o entorno sin sessionStorage
+    }
+  }, [messages])
+
+  useEffect(() => {
+    if (messages.length > 0 || pending) {
+      threadEndRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
+    }
+  }, [messages.length, pending])
 
   useEffect(() => {
     if (!pending) {
@@ -155,6 +249,33 @@ export function AgentPage() {
     return () => clearInterval(timer)
   }, [pending])
 
+  // Detecta si el usuario está escribiendo `/` o `@` para abrir el popover
+  const activeAutocomplete = useMemo(() => {
+    if (menuDismissed || !input) return null
+    const cursor = textareaRef.current?.selectionStart ?? input.length
+    const beforeCursor = input.slice(0, cursor)
+    const match = beforeCursor.match(/(?:^|\s)([/@][^\s]*)$/)
+    if (!match) return null
+
+    const token = match[1]
+    const trigger = token[0] as '/' | '@'
+    const query = token.slice(1).toLowerCase()
+    const source = trigger === '/' ? SLASH_COMMANDS : AT_TOOLS
+    const items = source.filter(
+      (item) =>
+        item.label.toLowerCase().includes(query) ||
+        item.desc.toLowerCase().includes(query),
+    )
+    if (items.length === 0) return null
+
+    const startIndex = beforeCursor.length - token.length
+    return { trigger, items, startIndex, endIndex: cursor }
+  }, [input, menuDismissed])
+
+  useEffect(() => {
+    setMenuIndex(0)
+  }, [activeAutocomplete?.trigger, activeAutocomplete?.items.length])
+
   async function refreshLogs() {
     try {
       const data = await getAgentLogs(10)
@@ -167,6 +288,29 @@ export function AgentPage() {
     }
   }
 
+  function applyAutocomplete(option: AutocompleteOption) {
+    if (option.action === 'clear') {
+      clearConversation()
+      setInput('')
+      setMenuDismissed(false)
+      return
+    }
+    if (!activeAutocomplete) return
+    const { startIndex, endIndex } = activeAutocomplete
+    const nextValue =
+      input.slice(0, startIndex) + option.insertText + input.slice(endIndex)
+    setInput(nextValue)
+    setMenuDismissed(false)
+    window.requestAnimationFrame(() => {
+      const el = textareaRef.current
+      if (el) {
+        el.focus()
+        const pos = startIndex + option.insertText.length
+        el.setSelectionRange(pos, pos)
+      }
+    })
+  }
+
   async function submitPrompt(customPrompt?: string) {
     const text = (customPrompt ?? input).trim()
     if (!text || pending) return
@@ -175,11 +319,12 @@ export function AgentPage() {
     setPending(true)
     setActiveStage(1)
     setPulseKey((k) => k + 1)
+    setMenuDismissed(false)
     if (!customPrompt) setInput('')
 
     const history: AgentHistoryTurn[] = messages
       .filter((item) => item.text.trim().length > 0)
-      .slice(-6)
+      .slice(-8)
       .map((item) => ({
         role: item.role,
         content: item.text.trim().slice(0, 1500),
@@ -204,7 +349,9 @@ export function AgentPage() {
       setPulseKey((k) => k + 1)
       if (res.trace) {
         setSelectedTrace(res.trace)
-        setRecentLogs((prev) => [res.trace, ...prev.filter((x) => x.run_id !== res.trace.run_id)].slice(0, 10))
+        setRecentLogs((prev) =>
+          [res.trace, ...prev.filter((x) => x.run_id !== res.trace.run_id)].slice(0, 10),
+        )
       }
       void refreshLogs()
     } catch (err) {
@@ -221,6 +368,11 @@ export function AgentPage() {
   function clearConversation() {
     setMessages([])
     setError(null)
+    try {
+      window.sessionStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // noop
+    }
   }
 
   const latestAssistant = [...messages].reverse().find((m) => m.role === 'assistant')?.response
@@ -277,10 +429,10 @@ export function AgentPage() {
           </span>
           <button
             type="button"
-            className="agent-ghost-btn"
-            onClick={() => setShowToolsCatalog((v) => !v)}
+            className={`agent-ghost-btn ${showHistory ? 'is-active' : ''}`}
+            onClick={() => setShowHistory((v) => !v)}
           >
-            {showToolsCatalog ? 'Ocultar herramientas' : `Herramientas (${AGENT_TOOLS_CATALOG.length})`}
+            {showHistory ? 'Ocultar actividad' : `Actividad (${recentLogs.length})`}
           </button>
           {messages.length > 0 && (
             <button type="button" className="agent-ghost-btn" onClick={clearConversation}>
@@ -289,35 +441,6 @@ export function AgentPage() {
           )}
         </div>
       </header>
-
-      {showToolsCatalog && (
-        <section className="glass-card agent-tools-drawer" aria-label="Herramientas disponibles del agente">
-          <div className="agent-tools-drawer-head">
-            <span className="eyebrow">HERRAMIENTAS DEL AGENTE (TOOL USE)</span>
-            <span className="agent-muted">Haz clic en cualquiera para probarla</span>
-          </div>
-          <div className="agent-tools-grid">
-            {AGENT_TOOLS_CATALOG.map((tool) => (
-              <button
-                key={tool.name}
-                type="button"
-                className="agent-tool-card"
-                disabled={pending}
-                onClick={() => {
-                  setInput(tool.sample)
-                  setShowToolsCatalog(false)
-                }}
-              >
-                <div className="agent-tool-top">
-                  <strong>{tool.title}</strong>
-                  <code>{tool.name}</code>
-                </div>
-                <p>{tool.desc}</p>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* Chips de demostración rápida */}
       <section className="agent-quick-row" aria-label="Ejemplos rápidos de prueba">
@@ -335,35 +458,21 @@ export function AgentPage() {
         ))}
       </section>
 
-      {/* Workspace limpio: Chat principal + Historial lateral compacto */}
-      <div className="agent-workbench">
+      {/* Workspace conversacional */}
+      <div className={`agent-workbench ${showHistory ? 'with-history' : 'chat-focused'}`}>
         <section className="glass-card agent-chat-panel" aria-label="Interacción con ReviewIQ-Agent">
           <div className="agent-thread" aria-live="polite">
             {messages.length === 0 && !pending ? (
-              <div className="agent-empty">
-                <ProceduralOrb variant="compact" mode={0} active={false} />
-                <h3>¿Qué reseña, app de Google Play o métrica analizamos?</h3>
-                <p>
-                  El agente puede predecir estrellas, buscar apps en Google Play, guardar comentarios
-                  por categoría y consultar métricas reales. Elige una herramienta o escribe abajo:
-                </p>
-                <div className="agent-tools-grid compact-grid">
-                  {AGENT_TOOLS_CATALOG.map((tool) => (
-                    <button
-                      key={tool.name}
-                      type="button"
-                      className="agent-tool-card"
-                      disabled={pending}
-                      onClick={() => setInput(tool.sample)}
-                    >
-                      <div className="agent-tool-top">
-                        <strong>{tool.title}</strong>
-                        <code>{tool.name}</code>
-                      </div>
-                      <p>{tool.desc}</p>
-                    </button>
-                  ))}
+              <div className="agent-empty agent-empty-3d">
+                <div className="agent-empty-orb">
+                  <ProceduralOrb variant="agent" mode={1} active={false} mouseTarget={typingTarget} />
                 </div>
+                <h3>¿Qué reseña, app o métrica analizamos hoy?</h3>
+                <p>
+                  Conversa en lenguaje natural con memoria de contexto. Usa{' '}
+                  <code>/</code> para comandos rápidos o <code>@</code> para invocar una herramienta
+                  específica.
+                </p>
               </div>
             ) : (
               messages.map((item, idx) => (
@@ -546,7 +655,7 @@ export function AgentPage() {
 
             {/* Feedback WebGL2 en vivo animado cuando pregunta */}
             {pending && (
-              <div className="agent-live-feedback" role="status" aria-live="polite">
+              <div className="agent-live-feedback agent-msg-enter" role="status" aria-live="polite">
                 <div className="live-orb-wrap is-agent-stage">
                   <ProceduralOrb
                     variant="agent"
@@ -574,6 +683,7 @@ export function AgentPage() {
                 {error}
               </div>
             )}
+            <div ref={threadEndRef} />
           </div>
 
           <form
@@ -583,18 +693,88 @@ export function AgentPage() {
               void submitPrompt()
             }}
           >
+            {activeAutocomplete && (
+              <div
+                className="agent-slash-popover"
+                role="listbox"
+                aria-label={
+                  activeAutocomplete.trigger === '/'
+                    ? 'Comandos rápidos'
+                    : 'Herramientas del agente'
+                }
+              >
+                <div className="agent-slash-head">
+                  <span>
+                    {activeAutocomplete.trigger === '/'
+                      ? 'Comandos rápidos (/)'
+                      : 'Invocar herramienta (@)'}
+                  </span>
+                  <span className="agent-muted">↑↓ navegar · Enter elegir · Esc cerrar</span>
+                </div>
+                <div className="agent-slash-list">
+                  {activeAutocomplete.items.map((opt, idx) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="option"
+                      aria-selected={idx === menuIndex}
+                      className={`agent-slash-item ${idx === menuIndex ? 'is-selected' : ''}`}
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        applyAutocomplete(opt)
+                      }}
+                    >
+                      <code>{opt.label}</code>
+                      <span>{opt.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <label htmlFor="agent-input" className="sr-only">
               Solicitud para ReviewIQ-Agent
             </label>
             <textarea
+              ref={textareaRef}
               id="agent-input"
               rows={2}
               maxLength={3000}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Escribe una reseña comercial o consulta métricas del modelo…"
+              onChange={(e) => {
+                setInput(e.target.value)
+                setMenuDismissed(false)
+              }}
+              placeholder="Pregunta en lenguaje natural, usa / para comandos o @ para herramientas…"
               disabled={pending}
               onKeyDown={(e) => {
+                if (activeAutocomplete) {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault()
+                    setMenuIndex((i) => (i + 1) % activeAutocomplete.items.length)
+                    return
+                  }
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    setMenuIndex(
+                      (i) =>
+                        (i - 1 + activeAutocomplete.items.length) %
+                        activeAutocomplete.items.length,
+                    )
+                    return
+                  }
+                  if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault()
+                    const chosen = activeAutocomplete.items[menuIndex]
+                    if (chosen) applyAutocomplete(chosen)
+                    return
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    setMenuDismissed(true)
+                    return
+                  }
+                }
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault()
                   void submitPrompt()
@@ -602,7 +782,31 @@ export function AgentPage() {
               }}
             />
             <div className="agent-form-footer">
-              <span className="agent-muted">{input.length}/3000</span>
+              <div className="agent-form-hints">
+                <span className="agent-muted">{input.length}/3000</span>
+                <button
+                  type="button"
+                  className="agent-hint-chip"
+                  onClick={() => {
+                    setInput((prev) => (prev ? `${prev.trimEnd()} /` : '/'))
+                    setMenuDismissed(false)
+                    textareaRef.current?.focus()
+                  }}
+                >
+                  / comandos
+                </button>
+                <button
+                  type="button"
+                  className="agent-hint-chip"
+                  onClick={() => {
+                    setInput((prev) => (prev ? `${prev.trimEnd()} @` : '@'))
+                    setMenuDismissed(false)
+                    textareaRef.current?.focus()
+                  }}
+                >
+                  @ herramientas
+                </button>
+              </div>
               <button
                 type="submit"
                 className="agent-submit-btn"
@@ -615,86 +819,88 @@ export function AgentPage() {
           </form>
         </section>
 
-        {/* Historial lateral compacto */}
-        <aside className="glass-card agent-history-panel" aria-label="Historial de actividad del agente">
-          <div className="agent-history-head">
-            <div>
-              <span className="eyebrow">ACTIVIDAD</span>
-              <h2>Historial</h2>
-            </div>
-            <button
-              type="button"
-              className="agent-ghost-btn"
-              onClick={() => void refreshLogs()}
-            >
-              Actualizar
-            </button>
-          </div>
-
-          {recentLogs.length === 0 ? (
-            <p className="agent-muted">Sin ejecuciones registradas aún.</p>
-          ) : (
-            <div className="agent-timeline">
-              {recentLogs.map((log) => {
-                const isSelected = selectedTrace?.run_id === log.run_id
-                return (
-                  <button
-                    key={log.run_id}
-                    type="button"
-                    className={`agent-timeline-item ${isSelected ? 'selected' : ''}`}
-                    onClick={() => setSelectedTrace(log)}
-                  >
-                    <div className="timeline-row-top">
-                      <code>{log.run_id}</code>
-                      <span className={`agent-pill status-${log.final_status}`}>
-                        {log.final_status}
-                      </span>
-                    </div>
-                    <p className="timeline-input">{log.input_message}</p>
-                    <div className="timeline-row-meta">
-                      <span>{log.route ?? '—'}</span>
-                      <span>
-                        {log.tool_calls_count}/{log.max_tool_calls} tools ·{' '}
-                        {number(log.total_ms, 0)} ms
-                      </span>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-
-          {selectedTrace && (
-            <div className="agent-inspector-card">
-              <span className="eyebrow">INSPECTOR · {selectedTrace.run_id}</span>
-              <p className="inspector-reason">{selectedTrace.decision_reason || '—'}</p>
-              <div className="inspector-tools-list">
-                {selectedTrace.llm_calls.map((c, idx) => (
-                  <div key={`llm-${idx}`} className="inspector-step">
-                    <span className="step-badge llm">LLM</span>
-                    <span>{c.step}</span>
-                    <code>{number(c.duration_ms, 0)} ms</code>
-                  </div>
-                ))}
-                {selectedTrace.tool_calls.map((tc) => (
-                  <div key={`tool-${tc.step}`} className="inspector-step">
-                    <span className={`step-badge ${tc.status === 'ok' ? 'tool' : 'err'}`}>
-                      TOOL
-                    </span>
-                    <span>{tc.tool}</span>
-                    <code>{number(tc.duration_ms, 1)} ms</code>
-                  </div>
-                ))}
-                {selectedTrace.errors.map((err, idx) => (
-                  <div key={`err-${idx}`} className="inspector-step">
-                    <span className="step-badge err">ERR</span>
-                    <span>{err.code}</span>
-                  </div>
-                ))}
+        {/* Historial lateral colapsable */}
+        {showHistory && (
+          <aside className="glass-card agent-history-panel" aria-label="Historial de actividad del agente">
+            <div className="agent-history-head">
+              <div>
+                <span className="eyebrow">ACTIVIDAD</span>
+                <h2>Historial</h2>
               </div>
+              <button
+                type="button"
+                className="agent-ghost-btn"
+                onClick={() => void refreshLogs()}
+              >
+                Actualizar
+              </button>
             </div>
-          )}
-        </aside>
+
+            {recentLogs.length === 0 ? (
+              <p className="agent-muted">Sin ejecuciones registradas aún.</p>
+            ) : (
+              <div className="agent-timeline">
+                {recentLogs.map((log) => {
+                  const isSelected = selectedTrace?.run_id === log.run_id
+                  return (
+                    <button
+                      key={log.run_id}
+                      type="button"
+                      className={`agent-timeline-item ${isSelected ? 'selected' : ''}`}
+                      onClick={() => setSelectedTrace(log)}
+                    >
+                      <div className="timeline-row-top">
+                        <code>{log.run_id}</code>
+                        <span className={`agent-pill status-${log.final_status}`}>
+                          {log.final_status}
+                        </span>
+                      </div>
+                      <p className="timeline-input">{log.input_message}</p>
+                      <div className="timeline-row-meta">
+                        <span>{log.route ?? '—'}</span>
+                        <span>
+                          {log.tool_calls_count}/{log.max_tool_calls} tools ·{' '}
+                          {number(log.total_ms, 0)} ms
+                        </span>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {selectedTrace && (
+              <div className="agent-inspector-card">
+                <span className="eyebrow">INSPECTOR · {selectedTrace.run_id}</span>
+                <p className="inspector-reason">{selectedTrace.decision_reason || '—'}</p>
+                <div className="inspector-tools-list">
+                  {selectedTrace.llm_calls.map((c, idx) => (
+                    <div key={`llm-${idx}`} className="inspector-step">
+                      <span className="step-badge llm">LLM</span>
+                      <span>{c.step}</span>
+                      <code>{number(c.duration_ms, 0)} ms</code>
+                    </div>
+                  ))}
+                  {selectedTrace.tool_calls.map((tc) => (
+                    <div key={`tool-${tc.step}`} className="inspector-step">
+                      <span className={`step-badge ${tc.status === 'ok' ? 'tool' : 'err'}`}>
+                        TOOL
+                      </span>
+                      <span>{tc.tool}</span>
+                      <code>{number(tc.duration_ms, 1)} ms</code>
+                    </div>
+                  ))}
+                  {selectedTrace.errors.map((err, idx) => (
+                    <div key={`err-${idx}`} className="inspector-step">
+                      <span className="step-badge err">ERR</span>
+                      <span>{err.code}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </aside>
+        )}
       </div>
     </div>
   )
