@@ -44,6 +44,7 @@ class ModelService:
     @staticmethod
     def _build_metrics(predictor):
         from ml.inference.artifacts import read_json
+        from ml.nlp.pipeline import tfidf_metadata
 
         manifest, stored = predictor.manifest, predictor.metrics
         steps = predictor.pipeline.named_steps
@@ -61,7 +62,7 @@ class ModelService:
             'dataset': {'repository': manifest['dataset_repository'], 'revision': manifest['dataset_revision']},
             'configuration': {
                 'preprocessing': steps['nlp'].get_params(deep=False),
-                'tfidf': {key: getattr(steps['tfidf'], key) for key in ('ngram_range', 'max_features', 'min_df', 'max_df', 'sublinear_tf')},
+                'tfidf': tfidf_metadata(steps['tfidf']),
                 'classifier': {'name': type(steps['classifier']).__name__, 'parameters': steps['classifier'].get_params(deep=False)},
                 'feature_count': manifest['feature_count'], 'seed': manifest['seed'],
             },

@@ -96,6 +96,10 @@ function installFetch(
     json(prediction),
   ),
 ) {
+  window.localStorage.setItem(
+    'reviewiq_session',
+    JSON.stringify({ id: 'test-admin', nombre: 'Admin Test', email: 'admin@reviewiq.local', role: 'admin' }),
+  )
   const fetch = vi.fn((url: string, options?: RequestInit) => {
     if (url.endsWith('/health/'))
       return Promise.resolve(
@@ -111,9 +115,10 @@ function installFetch(
 
 describe('Frontend conectado al contrato REST', () => {
   it('valida blancos, cuenta Unicode como la API y rechaza 3001 caracteres sin enviar', async () => {
+    window.location.hash = '/prediccion'
     const fetch = installFetch()
     render(<App />)
-    await screen.findByText('API conectada')
+    await screen.findByText('API Activa')
     const input = screen.getByRole('textbox', { name: 'Tu reseña' })
     const button = screen.getByRole('button', { name: 'Analizar reseña' }) as HTMLButtonElement
     expect(button.disabled).toBe(true)
@@ -128,6 +133,7 @@ describe('Frontend conectado al contrato REST', () => {
   })
 
   it('envía un ejemplo solo al analizar, muestra carga y cinco probabilidades reales de la respuesta', async () => {
+    window.location.hash = '/prediccion'
     let release: () => void = () => undefined
     const waiting = new Promise<void>((resolve) => {
       release = resolve
@@ -139,7 +145,7 @@ describe('Frontend conectado al contrato REST', () => {
       }),
     )
     render(<App />)
-    await screen.findByText('API conectada')
+    await screen.findByText('API Activa')
     fireEvent.click(screen.getByRole('button', { name: 'Positiva' }))
     expect(fetch.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(0)
     fireEvent.click(screen.getByRole('button', { name: 'Analizar reseña' }))
@@ -157,6 +163,7 @@ describe('Frontend conectado al contrato REST', () => {
   })
 
   it('muestra un fallo de red y permite reintentar conservando el texto', async () => {
+    window.location.hash = '/prediccion'
     installFetch(
       vi
         .fn()
@@ -164,7 +171,7 @@ describe('Frontend conectado al contrato REST', () => {
         .mockResolvedValue(json(prediction)),
     )
     render(<App />)
-    await screen.findByText('API conectada')
+    await screen.findByText('API Activa')
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Mi reseña de prueba' } })
     fireEvent.click(screen.getByRole('button', { name: 'Analizar reseña' }))
     expect((await screen.findByRole('alert')).textContent).toContain('No hay conexión')
@@ -177,7 +184,7 @@ describe('Frontend conectado al contrato REST', () => {
     installFetch()
     window.location.hash = '/laboratorio'
     render(<App />)
-    await screen.findByText('API conectada')
+    await screen.findByText('API Activa')
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'NO, funciona' } })
     fireEvent.click(screen.getByRole('button', { name: 'Ver procesamiento NLP' }))
     expect(await screen.findByText('TOKEN_DEL_SERVIDOR')).toBeTruthy()

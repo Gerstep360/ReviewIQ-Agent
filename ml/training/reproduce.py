@@ -24,6 +24,7 @@ from ml.inference.artifacts import canonical_hash, inference_sources, model_stat
 from ml.inference.predictor import verify_package
 from ml.inference.probes import PROBE_TEXTS
 from ml.nlp.compare import MemoryMonitor
+from ml.nlp.pipeline import tfidf_feature_count, tfidf_metadata
 from ml.training.export import ARTIFACT
 from ml.training.pipelines import model_pipeline
 
@@ -88,9 +89,9 @@ def export_package(pipeline, metrics: dict, reference: dict, *, output_dir: Path
         "dataset_repository": reference["config"]["dataset"]["repository"], "dataset_revision": reference["config"]["dataset"]["revision"],
         "seed": provenance.get("seed", reference["config"]["seed"]), "nlp_config": "config.json", "config_canonical_sha256": canonical_hash(read_json(ROOT / "config.json")),
         "preprocessing": pipeline.named_steps["nlp"].get_params(deep=False),
-        "tfidf": {name: getattr(pipeline.named_steps["tfidf"], name) for name in ("ngram_range", "min_df", "max_df", "max_features", "sublinear_tf")},
+        "tfidf": tfidf_metadata(pipeline.named_steps["tfidf"]),
         "classifier": {"name": type(pipeline.named_steps["classifier"]).__name__, "parameters": pipeline.named_steps["classifier"].get_params(deep=False)},
-        "feature_count": len(pipeline.named_steps["tfidf"].vocabulary_),
+        "feature_count": tfidf_feature_count(pipeline.named_steps["tfidf"]),
         "label_index_to_stars": {str(label): label + 1 for label in range(5)},
         "runtime": runtime_versions(), "python_version": platform.python_version(),
         "sklearn_version": runtime_versions()["scikit-learn"], "nlp_source_sha256": inference_sources(),

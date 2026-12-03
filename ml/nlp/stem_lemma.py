@@ -51,5 +51,8 @@ def transform_token_batches(
         docs = (Doc(nlp.vocab, words=tokens) for tokens in batches)
         for tokens, doc in zip(batches, nlp.pipe(docs, batch_size=batch_size, n_process=1)):
             yield [original if is_protected(original, protect_negations) else (token.lemma_.casefold() or original) for original, token in zip(tokens, doc)]
+    elif method == "lexical":
+        for tokens in batches:
+            yield list(tokens)
     else:
-        raise ValueError("Morfología permitida: stemming o lemmatization.")
+        raise ValueError("Morfología permitida: stemming, lemmatization o lexical.")

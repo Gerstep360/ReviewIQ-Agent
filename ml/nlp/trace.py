@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from sklearn.pipeline import Pipeline
+from sklearn.pipeline import FeatureUnion, Pipeline
 
 from ml.nlp.pipeline import build_pipeline, nlp_settings
 
@@ -12,6 +12,8 @@ from ml.nlp.pipeline import build_pipeline, nlp_settings
 def trace_pipeline(pipeline: Pipeline, text: str) -> dict:
     trace = pipeline.named_steps["nlp"].trace(text)
     vectorizer = pipeline.named_steps["tfidf"]
+    if isinstance(vectorizer, FeatureUnion):
+        vectorizer = dict(vectorizer.transformer_list)["word"]
     trace["ngram_range"] = list(vectorizer.ngram_range)
     trace["ngrams"] = vectorizer.build_analyzer()(trace["processed_text"])
     if hasattr(vectorizer, "vocabulary_"):
