@@ -1,189 +1,162 @@
 {
-  "model_id": "reviewiq-8f0ef24251ae5522",
-  "selection_sha256": "4c627524726779f9236e59b210074dae5bb48c70b3bdbafcab717deb4e4c148f",
-  "artifact_sha256": "8f0ef24251ae55229dab692af7ff54ebebbeb99e552730e69f425f902333e818",
+  "model_id": "reviewiq-cf7664b1af02185f",
+  "selection_sha256": "d3fb2ee4f1e9eeb238ab10db1f994fd899a37f2989271b5fe59b903bf75c57d4",
+  "artifact_sha256": "cf7664b1af02185ff3869ac6df4d999d31890f4df018e16f614c29ef32ef0ca6",
   "split": "test",
-  "evaluated_at_utc": "2026-10-21T17:24:03.591860+00:00",
+  "evaluated_at_utc": "2026-12-03T01:54:27.058824+00:00",
   "dataset_revision": "16015418b488c9186fce74b058877ea939ca934d",
   "test_file_sha256": "aad4f1ce71f2235bf08ce1531ecc41cde7d6e55afa9b2aee83f90f3c2de0942a",
   "metrics": {
     "rows": 5000,
-    "macro_f1": 0.5131349211771471,
-    "accuracy": 0.5154,
-    "mae_stars": 0.6128,
+    "macro_f1": 0.544939486303986,
+    "accuracy": 0.5438,
+    "mae_stars": 0.5456,
     "per_class": [
       {
         "label": 0,
         "stars": 1,
-        "precision": 0.6497120921305183,
-        "recall": 0.677,
-        "f1": 0.66307541625857,
+        "precision": 0.6923076923076923,
+        "recall": 0.675,
+        "f1": 0.6835443037974683,
         "support": 1000
       },
       {
         "label": 1,
         "stars": 2,
-        "precision": 0.4288461538461538,
-        "recall": 0.446,
-        "f1": 0.4372549019607843,
+        "precision": 0.4543744120413923,
+        "recall": 0.483,
+        "f1": 0.46825012118274356,
         "support": 1000
       },
       {
         "label": 2,
         "stars": 3,
-        "precision": 0.4041666666666667,
-        "recall": 0.388,
-        "f1": 0.39591836734693875,
+        "precision": 0.43587270973963355,
+        "recall": 0.452,
+        "f1": 0.44378988708885614,
         "support": 1000
       },
       {
         "label": 3,
         "stars": 4,
-        "precision": 0.45353982300884954,
-        "recall": 0.41,
-        "f1": 0.43067226890756305,
+        "precision": 0.48475289169295477,
+        "recall": 0.461,
+        "f1": 0.4725781650435674,
         "support": 1000
       },
       {
         "label": 4,
         "stars": 5,
-        "precision": 0.6223908918406073,
-        "recall": 0.656,
-        "f1": 0.6387536514118792,
+        "precision": 0.6652977412731006,
+        "recall": 0.648,
+        "f1": 0.6565349544072948,
         "support": 1000
       }
     ],
     "confusion_matrix": [
       [
-        677,
-        246,
-        61,
-        6,
-        10
+        675,
+        261,
+        50,
+        11,
+        3
       ],
       [
-        247,
-        446,
-        231,
-        46,
-        30
+        219,
+        483,
+        252,
+        35,
+        11
       ],
       [
-        85,
+        60,
+        254,
+        452,
+        196,
+        38
+      ],
+      [
+        11,
+        42,
+        212,
+        461,
+        274
+      ],
+      [
+        10,
+        23,
+        71,
         248,
-        388,
-        217,
-        62
-      ],
-      [
-        19,
-        64,
-        211,
-        410,
-        296
-      ],
-      [
-        14,
-        36,
-        69,
-        225,
-        656
+        648
       ]
     ],
     "ordinal_error_counts": {
-      "0": 2577,
-      "1": 1921,
-      "2": 387,
-      "3": 91,
-      "4": 24
+      "0": 2719,
+      "1": 1916,
+      "2": 296,
+      "3": 56,
+      "4": 13
     },
     "probabilities_sum_to_one": true,
     "error_analysis": {
-      "errors": 2423,
+      "errors": 2281,
       "groups_non_exclusive": {
-        "contains_negation": 1273,
-        "contains_contrast_connector": 854,
-        "short_text_at_most_8_words": 354,
-        "intermediate_rating": 1756
+        "contains_negation": 1231,
+        "contains_contrast_connector": 800,
+        "short_text_at_most_8_words": 338,
+        "intermediate_rating": 1604
       },
       "largest_confusions": [
         {
           "actual_stars": 4,
           "predicted_stars": 5,
-          "count": 296
+          "count": 274
+        },
+        {
+          "actual_stars": 1,
+          "predicted_stars": 2,
+          "count": 261
         },
         {
           "actual_stars": 3,
           "predicted_stars": 2,
+          "count": 254
+        },
+        {
+          "actual_stars": 2,
+          "predicted_stars": 3,
+          "count": 252
+        },
+        {
+          "actual_stars": 5,
+          "predicted_stars": 4,
           "count": 248
         },
         {
           "actual_stars": 2,
           "predicted_stars": 1,
-          "count": 247
-        },
-        {
-          "actual_stars": 1,
-          "predicted_stars": 2,
-          "count": 246
-        },
-        {
-          "actual_stars": 2,
-          "predicted_stars": 3,
-          "count": 231
-        },
-        {
-          "actual_stars": 5,
-          "predicted_stars": 4,
-          "count": 225
-        },
-        {
-          "actual_stars": 3,
-          "predicted_stars": 4,
-          "count": 217
+          "count": 219
         },
         {
           "actual_stars": 4,
           "predicted_stars": 3,
-          "count": 211
+          "count": 212
+        },
+        {
+          "actual_stars": 3,
+          "predicted_stars": 4,
+          "count": 196
         }
       ],
       "cases_for_local_review": [
         {
-          "row_position_1based": 64,
+          "row_position_1based": 47,
           "actual_stars": 1,
           "predicted_stars": 5,
           "distance": 4,
-          "word_count": 10,
+          "word_count": 86,
           "tags": [
-            "contains_negation"
-          ]
-        },
-        {
-          "row_position_1based": 113,
-          "actual_stars": 1,
-          "predicted_stars": 5,
-          "distance": 4,
-          "word_count": 38,
-          "tags": [
-            "contains_contrast_connector"
-          ]
-        },
-        {
-          "row_position_1based": 138,
-          "actual_stars": 1,
-          "predicted_stars": 5,
-          "distance": 4,
-          "word_count": 23,
-          "tags": []
-        },
-        {
-          "row_position_1based": 174,
-          "actual_stars": 1,
-          "predicted_stars": 5,
-          "distance": 4,
-          "word_count": 22,
-          "tags": [
+            "contains_negation",
             "contains_contrast_connector"
           ]
         },
@@ -198,17 +171,6 @@
           ]
         },
         {
-          "row_position_1based": 293,
-          "actual_stars": 1,
-          "predicted_stars": 5,
-          "distance": 4,
-          "word_count": 32,
-          "tags": [
-            "contains_negation",
-            "contains_contrast_connector"
-          ]
-        },
-        {
           "row_position_1based": 479,
           "actual_stars": 1,
           "predicted_stars": 5,
@@ -219,15 +181,46 @@
           ]
         },
         {
-          "row_position_1based": 537,
-          "actual_stars": 1,
-          "predicted_stars": 5,
+          "row_position_1based": 4184,
+          "actual_stars": 5,
+          "predicted_stars": 1,
           "distance": 4,
-          "word_count": 26,
+          "word_count": 12,
+          "tags": []
+        },
+        {
+          "row_position_1based": 4257,
+          "actual_stars": 5,
+          "predicted_stars": 1,
+          "distance": 4,
+          "word_count": 17,
+          "tags": []
+        },
+        {
+          "row_position_1based": 4327,
+          "actual_stars": 5,
+          "predicted_stars": 1,
+          "distance": 4,
+          "word_count": 14,
           "tags": [
-            "contains_negation",
-            "contains_contrast_connector"
+            "contains_negation"
           ]
+        },
+        {
+          "row_position_1based": 4372,
+          "actual_stars": 5,
+          "predicted_stars": 1,
+          "distance": 4,
+          "word_count": 14,
+          "tags": []
+        },
+        {
+          "row_position_1based": 4385,
+          "actual_stars": 5,
+          "predicted_stars": 1,
+          "distance": 4,
+          "word_count": 15,
+          "tags": []
         }
       ],
       "interpretation": "Observed text features, not causal diagnoses. Sarcasm/mixed sentiment require human review. Positions allow local inspection without publishing text or review IDs."

@@ -1,6 +1,6 @@
 {
-  "generated_at_utc": "2026-10-21T17:22:57.239331+00:00",
-  "model_id": "reviewiq-8f0ef24251ae5522",
+  "generated_at_utc": "2026-12-03T01:54:27.058824+00:00",
+  "model_id": "reviewiq-cf7664b1af02185f",
   "mode": "full",
   "split": "validation",
   "models": [
@@ -497,6 +497,261 @@
         325
       ],
       "convergence_warnings": 0
+    },
+    {
+      "model": "OrdinalLogisticRegression",
+      "morphology": "lexical",
+      "ngram_range": [
+        1,
+        3
+      ],
+      "char_ngram_range": [
+        3,
+        5
+      ],
+      "best_params": {
+        "classifier__C": 0.7
+      },
+      "train_rows": 197572,
+      "metrics": {
+        "rows": 5000,
+        "macro_f1": 0.5457274860903212,
+        "accuracy": 0.5444,
+        "mae_stars": 0.5488,
+        "per_class": [
+          {
+            "label": 0,
+            "stars": 1,
+            "precision": 0.7019527235354573,
+            "recall": 0.683,
+            "f1": 0.6923466801824633,
+            "support": 1000
+          },
+          {
+            "label": 1,
+            "stars": 2,
+            "precision": 0.4601851851851852,
+            "recall": 0.497,
+            "f1": 0.4778846153846154,
+            "support": 1000
+          },
+          {
+            "label": 2,
+            "stars": 3,
+            "precision": 0.43021032504780116,
+            "recall": 0.45,
+            "f1": 0.4398826979472141,
+            "support": 1000
+          },
+          {
+            "label": 3,
+            "stars": 4,
+            "precision": 0.48187633262260127,
+            "recall": 0.452,
+            "f1": 0.4664602683178535,
+            "support": 1000
+          },
+          {
+            "label": 4,
+            "stars": 5,
+            "precision": 0.6645898234683282,
+            "recall": 0.64,
+            "f1": 0.65206316861946,
+            "support": 1000
+          }
+        ],
+        "confusion_matrix": [
+          [
+            683,
+            239,
+            66,
+            8,
+            4
+          ],
+          [
+            207,
+            497,
+            259,
+            30,
+            7
+          ],
+          [
+            64,
+            258,
+            450,
+            184,
+            44
+          ],
+          [
+            14,
+            62,
+            204,
+            452,
+            268
+          ],
+          [
+            5,
+            24,
+            67,
+            264,
+            640
+          ]
+        ],
+        "ordinal_error_counts": {
+          "0": 2722,
+          "1": 1883,
+          "2": 333,
+          "3": 53,
+          "4": 9
+        },
+        "probabilities_sum_to_one": true,
+        "error_analysis": {
+          "errors": 2278,
+          "groups_non_exclusive": {
+            "contains_negation": 1258,
+            "contains_contrast_connector": 811,
+            "short_text_at_most_8_words": 320,
+            "intermediate_rating": 1601
+          },
+          "largest_confusions": [
+            {
+              "actual_stars": 4,
+              "predicted_stars": 5,
+              "count": 268
+            },
+            {
+              "actual_stars": 5,
+              "predicted_stars": 4,
+              "count": 264
+            },
+            {
+              "actual_stars": 2,
+              "predicted_stars": 3,
+              "count": 259
+            },
+            {
+              "actual_stars": 3,
+              "predicted_stars": 2,
+              "count": 258
+            },
+            {
+              "actual_stars": 1,
+              "predicted_stars": 2,
+              "count": 239
+            },
+            {
+              "actual_stars": 2,
+              "predicted_stars": 1,
+              "count": 207
+            },
+            {
+              "actual_stars": 4,
+              "predicted_stars": 3,
+              "count": 204
+            },
+            {
+              "actual_stars": 3,
+              "predicted_stars": 4,
+              "count": 184
+            }
+          ],
+          "cases_for_local_review": [
+            {
+              "row_position_1based": 198,
+              "actual_stars": 1,
+              "predicted_stars": 5,
+              "distance": 4,
+              "word_count": 14,
+              "tags": [
+                "contains_negation"
+              ]
+            },
+            {
+              "row_position_1based": 401,
+              "actual_stars": 1,
+              "predicted_stars": 5,
+              "distance": 4,
+              "word_count": 24,
+              "tags": [
+                "contains_negation"
+              ]
+            },
+            {
+              "row_position_1based": 794,
+              "actual_stars": 1,
+              "predicted_stars": 5,
+              "distance": 4,
+              "word_count": 212,
+              "tags": [
+                "contains_negation",
+                "contains_contrast_connector"
+              ]
+            },
+            {
+              "row_position_1based": 839,
+              "actual_stars": 1,
+              "predicted_stars": 5,
+              "distance": 4,
+              "word_count": 8,
+              "tags": [
+                "short_text_at_most_8_words",
+                "contains_negation"
+              ]
+            },
+            {
+              "row_position_1based": 4095,
+              "actual_stars": 5,
+              "predicted_stars": 1,
+              "distance": 4,
+              "word_count": 20,
+              "tags": [
+                "contains_negation"
+              ]
+            },
+            {
+              "row_position_1based": 4415,
+              "actual_stars": 5,
+              "predicted_stars": 1,
+              "distance": 4,
+              "word_count": 51,
+              "tags": [
+                "contains_contrast_connector"
+              ]
+            },
+            {
+              "row_position_1based": 4564,
+              "actual_stars": 5,
+              "predicted_stars": 1,
+              "distance": 4,
+              "word_count": 8,
+              "tags": [
+                "short_text_at_most_8_words",
+                "contains_negation"
+              ]
+            },
+            {
+              "row_position_1based": 4881,
+              "actual_stars": 5,
+              "predicted_stars": 1,
+              "distance": 4,
+              "word_count": 29,
+              "tags": [
+                "contains_negation"
+              ]
+            }
+          ],
+          "interpretation": "Observed text features, not causal diagnoses. Sarcasm/mixed sentiment require human review. Positions allow local inspection without publishing text or review IDs."
+        }
+      },
+      "vocabulary_size": 374182,
+      "fit_and_validation_wall_sec": 126.92194040000322,
+      "solver_iterations": [
+        16,
+        16,
+        14,
+        16
+      ],
+      "convergence_warnings": 0
     }
   ],
   "provenance": {
@@ -612,9 +867,9 @@
       }
     }
   },
-  "wall_sec": 1174.4985360000283,
-  "cpu_sec": 1166.1875,
-  "sampled_process_peak_rss_mib": 1311.69921875,
+  "wall_sec": 133.37223149999045,
+  "cpu_sec": 132.53125,
+  "sampled_process_peak_rss_mib": 2235.9296875,
   "machine": {
     "os": "Windows-10-10.0.26200-SP0",
     "python": "3.11.0",
@@ -628,5 +883,5 @@
     "es-core-news-sm": "3.8.0"
   },
   "test_accessed": false,
-  "warning": "Validation scores were used for selection; only the frozen champion may be scored once on test. Quick results are experimental."
+  "warning": "Validation scores were used for selection; only the frozen champion was scored once on test."
 }

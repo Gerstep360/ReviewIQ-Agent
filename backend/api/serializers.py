@@ -164,7 +164,7 @@ class TraceSerializer(serializers.Serializer):
     tokens_after_stopwords = serializers.ListField(child=serializers.CharField())
     processed_tokens = serializers.ListField(child=serializers.CharField())
     processed_text = serializers.CharField(allow_blank=True, trim_whitespace=False)
-    method = serializers.ChoiceField(choices=['stemming', 'lemmatization'])
+    method = serializers.ChoiceField(choices=['stemming', 'lemmatization', 'lexical'])
     policy_version = serializers.CharField()
     stopwords_version = serializers.CharField()
     stopwords_sha256 = serializers.CharField()

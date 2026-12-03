@@ -33,11 +33,13 @@
       "number_policy": "marker",
       "emoji_policy": "marker",
       "protect_negations": true,
-      "batch_size": 128
+      "batch_size": 128,
+      "remove_stopwords": false
     },
     "morphology_candidates": [
       "stemming",
-      "lemmatization"
+      "lemmatization",
+      "lexical"
     ],
     "ngram_candidates": [
       [
@@ -47,12 +49,22 @@
       [
         1,
         2
+      ],
+      [
+        1,
+        3
       ]
     ],
     "tfidf": {
-      "max_features": 50000,
+      "max_features": 300000,
       "min_df": 2,
-      "max_df": 0.98
+      "max_df": 0.98,
+      "char_ngram_range": [
+        3,
+        5
+      ],
+      "char_max_features": 200000,
+      "char_min_df": 3
     },
     "comparison": {
       "train_rows": 20000,
@@ -74,6 +86,12 @@
         0.5,
         1.0,
         2.0
+      ],
+      "OrdinalLogisticRegression": [
+        0.5,
+        0.7,
+        1.0,
+        1.3
       ]
     },
     "logistic_max_iter": 500,

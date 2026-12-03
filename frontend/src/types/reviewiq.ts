@@ -87,7 +87,7 @@ export interface NlpTrace {
   tokens_after_stopwords: string[]
   processed_tokens: string[]
   processed_text: string
-  method: 'stemming' | 'lemmatization'
+  method: 'stemming' | 'lemmatization' | 'lexical'
   policy_version: string
   stopwords_version: string
   stopwords_sha256: string

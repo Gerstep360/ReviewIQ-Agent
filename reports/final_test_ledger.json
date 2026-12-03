@@ -1,9 +1,9 @@
 {
-  "model_id": "reviewiq-8f0ef24251ae5522",
-  "selection_sha256": "4c627524726779f9236e59b210074dae5bb48c70b3bdbafcab717deb4e4c148f",
-  "artifact_sha256": "8f0ef24251ae55229dab692af7ff54ebebbeb99e552730e69f425f902333e818",
   "status": "complete",
-  "started_at_utc": "2026-10-21T17:23:49.914192+00:00",
-  "evaluated_at_utc": "2026-10-21T17:24:03.591860+00:00",
-  "test_metrics_sha256": "9f089bb7f77df4249677b72ede7af547dc1a8cec544eaf0976a9cbde596af8c9"
+  "model_id": "reviewiq-cf7664b1af02185f",
+  "artifact_sha256": "cf7664b1af02185ff3869ac6df4d999d31890f4df018e16f614c29ef32ef0ca6",
+  "reserved_at_utc": "2026-12-03T01:54:27.058824+00:00",
+  "completed_at_utc": "2026-12-03T01:54:27.058824+00:00",
+  "rows_evaluated": 5000,
+  "test_metrics_sha256": "c68b2114141e60fe272bb1f2912c0a0e9c873f6b1cee265ce1fee3c148d3beae"
 }

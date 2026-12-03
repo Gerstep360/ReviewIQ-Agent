@@ -19,7 +19,7 @@ class ReviewTextPreprocessor(TransformerMixin, BaseEstimator):
         self, morphology: str = "stemming", preserve_accents: bool = True,
         number_policy: str = "marker", emoji_policy: str = "marker",
         protect_negations: bool = True, extra_stopwords: tuple[str, ...] = (),
-        batch_size: int = 128,
+        batch_size: int = 128, remove_stopwords: bool = True,
     ) -> None:
         self.morphology = morphology
         self.preserve_accents = preserve_accents
@@ -28,15 +28,19 @@ class ReviewTextPreprocessor(TransformerMixin, BaseEstimator):
         self.protect_negations = protect_negations
         self.extra_stopwords = extra_stopwords
         self.batch_size = batch_size
+        self.remove_stopwords = remove_stopwords
 
     def fit(self, X: Iterable[str], y=None) -> "ReviewTextPreprocessor":
-        if self.morphology not in {"stemming", "lemmatization"}:
+        if self.morphology not in {"stemming", "lemmatization", "lexical"}:
             raise ValueError("Morfología no soportada.")
         if type(self.batch_size) is not int or self.batch_size < 1:
             raise ValueError("batch_size debe ser un entero positivo.")
         normalize_text("", preserve_accents=self.preserve_accents, number_policy=self.number_policy, emoji_policy=self.emoji_policy)
-        words = get_stopwords(self.protect_negations, self.extra_stopwords)
-        self.stopwords_ = words if self.preserve_accents else frozenset(strip_accents(word) for word in words)
+        if self.remove_stopwords:
+            words = get_stopwords(self.protect_negations, self.extra_stopwords)
+            self.stopwords_ = words if self.preserve_accents else frozenset(strip_accents(word) for word in words)
+        else:
+            self.stopwords_ = frozenset()
         # Congelar la lista en el objeto serializado; cambiar una política exige fit.
         self.fitted_params_ = self.get_params(deep=False).copy()
         self.stopwords_sha256_ = hashlib.sha256("\n".join(sorted(self.stopwords_)).encode()).hexdigest()

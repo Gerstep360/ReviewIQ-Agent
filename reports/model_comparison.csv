@@ -1,3 +1,4 @@
 model,morphology,ngram_range,parameter,train_rows,macro_f1,accuracy,mae_stars,vocabulary_size
 MultinomialNB,stemming,"[1, 2]","{""classifier__alpha"": 2.0}",197572,0.5087952589239126,0.5138,0.635,50000
 LogisticRegression,lemmatization,"[1, 2]","{""classifier__C"": 1.0}",197572,0.515025320612175,0.5182,0.604,50000
+OrdinalLogisticRegression,lexical,"[1, 3]","{""classifier__C"": 0.7}",197572,0.5457274860903212,0.5444,0.5488,374182
