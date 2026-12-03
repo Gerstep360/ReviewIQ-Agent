@@ -2,12 +2,15 @@
 
 ## Proyecto Final — Agente de IA (`ReviewIQ-Agent`)
 
-**ReviewIQ-Agent** integra un agente de inteligencia artificial directamente dentro de la aplicación web de **ReviewIQ** (Django/DRF + React/TypeScript + scikit-learn). El agente diagnostica reseñas comerciales en español y responde consultas de reputación/métricas aprovechando como herramienta real el clasificador del primer parcial (`TF-IDF + LogisticRegression`, modelo `reviewiq-8f0ef24251ae5522`).
+- **Versión / commit base del primer parcial (`ReviewIQ`):** `d726b00` (tag `base-parcial-1`, *Merge pull request #1 from Gerstep360/kevin*).
+- **Repositorio individual:** `https://github.com/Gerstep360/ReviewIQ-Agent.git`.
+
+**ReviewIQ-Agent** integra un agente de inteligencia artificial directamente dentro de la aplicación web de **ReviewIQ** (Django/DRF + React/TypeScript + scikit-learn). El agente cuenta con **memoria de contexto multi-turno**, comandos rápidos con `/` y menciones explícitas a herramientas con `@`, análisis en vivo de Google Play Store y diagnóstico de reseñas comerciales aprovechando como herramienta real el **clasificador ML clásico mejorado** (`OrdinalLogisticRegression` + TF-IDF híbrido Word (1,3) + Char_wb (3,5), modelo `reviewiq-cf7664b1af02185f`: **Macro-F1 `0.5449`**, **Accuracy `54.38%`**, **MAE `0.5456★`**, **acierto ±1★ `92.70%`**, latencia p50 `3.88 ms` en `test.jsonl`).
 
 ### Patrones agénticos implementados
-1. **Patrón 7 · Router y especialistas** (`backend/apps/agent/orchestrator.py`): clasifica la intención y suficiencia en `review_diagnosis`, `reputation_consult`, `need_more_info` u `out_of_scope`, derivando a especialistas con listas blancas de herramientas.
-2. **Patrón 1 · Tool use acotado** (`backend/apps/agent/tools.py`): ejecuta herramientas validadas (`predict_review_stars`, `analyze_review_dimensions`, `retrieve_response_playbook`, `get_model_metrics`, `get_entity_reputation`) bajo un límite máximo `AGENT_MAX_TOOL_CALLS=4`.
-3. **Patrón 4 · Prompt chaining** (`backend/apps/agent/orchestrator.py`): encadena la salida del router y los resultados reales de las herramientas hacia una llamada final de síntesis que redacta diagnóstico, borrador de respuesta al cliente y citas del playbook/métricas.
+1. **Patrón 7 · Router y especialistas** (`backend/apps/agent/orchestrator.py`): clasifica la intención y suficiencia en `review_diagnosis`, `reputation_consult`, `playstore_ops`, `need_more_info` u `out_of_scope`, derivando a especialistas con listas blancas de herramientas.
+2. **Patrón 1 · Tool use acotado** (`backend/apps/agent/tools.py`): ejecuta hasta 8 herramientas validadas (`predict_review_stars`, `analyze_review_dimensions`, `retrieve_response_playbook`, `get_model_metrics`, `get_entity_reputation`, `get_entity_reviews_from_catalog`, `search_playstore_apps`, `fetch_and_analyze_playstore_reviews`) bajo un límite máximo `AGENT_MAX_TOOL_CALLS=4`.
+3. **Patrón 4 · Prompt chaining** (`backend/apps/agent/orchestrator.py`): encadena la salida del router, el historial conversacional y los resultados reales de las herramientas hacia una llamada final de síntesis natural y verificable.
 
 ### Endpoints del Agente IA
 

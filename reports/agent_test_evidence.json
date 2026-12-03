@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-02T16:31:23.679427+00:00",
+  "generated_at_utc": "2026-12-03T01:56:35.820654+00:00",
   "llm_provider": "https://integrate.api.nvidia.com/v1",
   "llm_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
   "max_tool_calls": 4,
@@ -12,7 +12,7 @@
       "title": "Solicitud válida con el modelo del primer parcial (Diagnóstico completo)",
       "input": "Analiza esta reseña de un cliente y propón una respuesta comercial: \"El pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte.\"",
       "expected": "El Router deriva a `review_diagnosis`, ejecuta la herramienta real `predict_review_stars` (1–2 estrellas con probabilidades reales y model_id), `analyze_review_dimensions` (envio_logistica, calidad_producto, atencion_cliente) y `retrieve_response_playbook` (SEC-SEV-CRITICO); finalmente el encadenamiento redacta diagnóstico, borrador de respuesta y acciones.",
-      "observed_summary": "status=ok, route=review_diagnosis, patterns=['Patrón 7 · Router y especialistas', 'Patrón 1 · Tool use', 'Patrón 4 · Prompt chaining'], tools=[('predict_review_stars', 'ok'), ('analyze_review_dimensions', 'ok'), ('retrieve_response_playbook', 'ok')], errors=[], total_ms=21995.91, stars=1, p_stars=0.44612, model_id=reviewiq-8f0ef24251ae5522",
+      "observed_summary": "status=ok, route=review_diagnosis, patterns=['Patrón 7 · Router y especialistas', 'Patrón 1 · Tool use', 'Patrón 4 · Prompt chaining'], tools=[('predict_review_stars', 'ok'), ('analyze_review_dimensions', 'ok'), ('retrieve_response_playbook', 'ok')], errors=[], total_ms=13871.19, stars=1, p_stars=0.502109, model_id=reviewiq-cf7664b1af02185f",
       "passed": true,
       "status": "ok",
       "route": "review_diagnosis",
@@ -21,19 +21,19 @@
         "Patrón 1 · Tool use",
         "Patrón 4 · Prompt chaining"
       ],
-      "answer": "**1. Diagnóstico del Clasificador (ReviewIQ)**\n\n*   **Estrellas Predichas:** 1 estrella.\n*   **Probabilidad Estimada:** El modelo `reviewiq-8f0ef24251ae5522` asigna una probabilidad del **44.61%** a la clase de 1 estrella, siendo esta la predicción más alta entre las opciones disponibles (2: 26.46%, 3: 19.36%, 4: 5.43%, 5: 4.14%).\n*   **Identificador del Modelo:** `reviewiq-8f0ef24251ae5522`.\n*   **Aclaración:** Las probabilidades mostradas son estimaciones numéricas generadas por el modelo de clasificación y reflejan el grado de certeza del algoritmo sobre la categoría de satisfacción del cliente.\n\n**2. Dimensiones Comerciales Afectadas**\n\nEl sentimiento global de la reseña es **negativo**. Se detectaron tres dimensiones clave con scores negativos unificados de -0.71:\n\n*   **Atención al Cliente:** El cliente denuncia la falta de respuesta en soporte.\n*   **Envío y Logística:** Queja principal sobre el retraso de dos horas en la entrega.\n*   **Calidad del Producto/Servicio:** Mención a la llegada de la comida fría.\n\n**3. Protocolo Aplicable**\n\nSegún el playbook identificado, esta reseña califica para el nivel de severidad **crítico** (1–2 estrellas), activando los siguientes códigos de sección:\n\n*   **SEC-SEV-CRITICO:** Protocolo de Contención y Recuperación (SLA de **4 horas**). Tonos: Empático, directo, sin justificarse.\n*   **SEC-DIM-ATENCION:** Atención al Cliente y Soporte.\n*   **SEC-DIM-ENVIO:** Envío, Entrega y Logística.\n*   **SEC-DIM-CALIDAD:** Calidad del Producto o Servicio.\n\n**4. Borrador de Respuesta al Cliente**\n\nEstimado/a [Nombre del Cliente],\n\nLamentamos profundamente la experiencia vivida con su pedido. Entendemos el frustración causada por el retraso de dos horas en la entrega, la llegada de la comida fría y la falta de respuesta por parte de nuestro equipo de soporte.\n\nQueremos que sepa que estos asuntos no son aceptables y estamos tomando medidas inmediatas para resolverlo. Hemos escalado su caso al equipo operativo y de atención al cliente para que le brinden una solución prioritaria dentro de las próximas 4 horas.\n\nQuedamos a su disposición para ofrecerle una compensación acorde a la situación o la reposición del pedido. Atentamente, Equipo de ReviewIQ.\n\n**5. Acciones Internas Recomendadas**\n\n1.  **Auditar y Reparar Logística:** Revisar la trazabilidad del pedido específico mencionado para identificar las causas del retraso de dos horas y verificar el estado del embalaje/temperatura, notificando al área de operaciones para evitar repetir el incidente.\n2.  **Asignar Agente Senior:** Designar un agente experimentado del equipo de CX para contactar al cliente personalmente dentro del SLA de 4 horas, ofreciendo la compensación y cerrando el ciclo de queja.\n3.  **Registrar Incidente de Calidad:** Registrar el evento de \"comida fría\" en el lote o proveedor correspondiente para iniciar un proceso de inspección y asegurar el control de calidad en futuras entregas.",
+      "answer": "Entiendo perfectamente el contexto. Basándome exclusivamente en los resultados de las herramientas proporcionados, aquí tienes el análisis y la propuesta de respuesta comercial:\n\n### Análisis Rápido\n*   **Predicción del modelo:** La reseña se clasifica con una estrella (1★) con una probabilidad del **50.21%**.\n*   **Identificación de problemas:** Se detectaron tres dimensiones críticas con puntuaciones negativas fuertes:\n    *   **Atención al Cliente:** Problemas de soporte (nadie contestó).\n    *   **Envío y Logística:** Retraso de 2 horas y frío en la entrega.\n    *   **Calidad del Producto/Servicio:** Impacto negativo por la experiencia general.\n*   **Nivel de severidad:** **Crítico** (según el protocolo SEC-SEV-CRITICO).\n\n### Propuesta de Respuesta Comercial\n\n> **Asunto:** Lamentamos profundamente tu experiencia, [Nombre del Cliente]\n>\n> Querido/a [Nombre del Cliente],\n>\n> Queremos expresarte nuestras más sinceras disculpas por la desagradable experiencia vivida con tu pedido. Entendemos perfectamente tu frustración por el retraso de dos horas, la llegada fría de la comida y la falta de respuesta por parte de nuestro equipo de soporte.\n>\n> Queremos solucionar esto de inmediato. **Hemos activado nuestro protocolo de contención crítica** y un agente senior se pondrá en contacto contigo directamente en las próximas 4 horas para resolver este caso personalmente.\n>\n> Como gesto de nuestra buena voluntad, te proponemos [opción: un descuento en tu próxima orden / un reemplazo gratuito]. Valoramos mucho tu confianza y queremos recuperar tu satisfacción.\n>\n> Quedamos a la espera de tus comentarios para mejorar nuestros procesos.\n>\n> Saludos,\n> [Tu Nombre/Nombre de la Empresa]\n\n**Nota:** Las estrellas predichas, la probabilidad y el `model_id` son estimaciones del modelo de análisis. El protocolo aplicado corresponde a `SEC-SEV-CRITICO` y las dimensiones `SEC-DIM-ATENCION`, `SEC-DIM-ENVIO` y `SEC-DIM-CALIDAD`.",
       "prediction": {
         "stars": 1,
         "label": 0,
         "probabilities": {
-          "1": 0.44612,
-          "2": 0.264609,
-          "3": 0.193643,
-          "4": 0.054256,
-          "5": 0.041372
+          "1": 0.502109,
+          "2": 0.163748,
+          "3": 0.113508,
+          "4": 0.140512,
+          "5": 0.080123
         },
-        "model_id": "reviewiq-8f0ef24251ae5522",
-        "inference_ms": 31.6,
+        "model_id": "reviewiq-cf7664b1af02185f",
+        "inference_ms": 5.59,
         "experimental": false
       },
       "dimensions": {
@@ -58,9 +58,9 @@
           }
         ],
         "scores": {
-          "atencion_cliente": -0.7107,
-          "envio_logistica": -0.7107,
-          "calidad_producto": -0.7107,
+          "atencion_cliente": -0.6659,
+          "envio_logistica": -0.6659,
+          "calidad_producto": -0.6659,
           "precio_valor": 0.0,
           "ux_bugs": 0.0
         }
@@ -73,11 +73,11 @@
       ],
       "metrics_summary": null,
       "trace": {
-        "run_id": "run-9177c4459c23",
-        "timestamp_utc": "2026-12-02T16:30:39.342129+00:00",
+        "run_id": "run-8ef59b08b463",
+        "timestamp_utc": "2026-12-03T01:56:09.845778+00:00",
         "input_message": "Analiza esta reseña de un cliente y propón una respuesta comercial: \"El pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte.\"",
         "route": "review_diagnosis",
-        "decision_reason": "El usuario proporciona una reseña comercial concreta con quejas específicas sobre tiempo de entrega, temperatura del producto y atención al cliente, encajando perfectamente en el dominio de ReviewIQ para diagnóstico y propuesta de respuesta.",
+        "decision_reason": "Se proporcionó una reseña comercial concreta de un cliente para su análisis y propuesta de respuesta.",
         "patterns_activated": [
           "Patrón 7 · Router y especialistas",
           "Patrón 1 · Tool use",
@@ -86,33 +86,33 @@
         "llm_calls": [
           {
             "step": "router",
-            "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 1721.46,
+            "model": "nvidia/nemotron-3.5-bolt-e4b",
+            "duration_ms": 1782.39,
             "summary": "route=review_diagnosis"
           },
           {
             "step": "specialist_tool_decision_1",
             "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 828.52,
+            "duration_ms": 507.07,
             "summary": "requested_tools=['predict_review_stars']"
           },
           {
             "step": "specialist_tool_decision_2",
             "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 1256.18,
+            "duration_ms": 3844.56,
             "summary": "requested_tools=['analyze_review_dimensions']"
           },
           {
             "step": "specialist_tool_decision_3",
             "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 1936.48,
+            "duration_ms": 600.35,
             "summary": "requested_tools=['retrieve_response_playbook']"
           },
           {
             "step": "synthesis_chain",
             "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 12406.1,
-            "summary": "chars=2931"
+            "duration_ms": 3574.55,
+            "summary": "chars=1937"
           }
         ],
         "tool_calls": [
@@ -123,19 +123,19 @@
               "text": "El pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte."
             },
             "status": "ok",
-            "duration_ms": 3761.41,
+            "duration_ms": 3473.7,
             "result": {
               "stars": 1,
               "label": 0,
               "probabilities": {
-                "1": 0.44612,
-                "2": 0.264609,
-                "3": 0.193643,
-                "4": 0.054256,
-                "5": 0.041372
+                "1": 0.502109,
+                "2": 0.163748,
+                "3": 0.113508,
+                "4": 0.140512,
+                "5": 0.080123
               },
-              "model_id": "reviewiq-8f0ef24251ae5522",
-              "inference_ms": 31.6,
+              "model_id": "reviewiq-cf7664b1af02185f",
+              "inference_ms": 5.59,
               "experimental": false
             },
             "error": null
@@ -147,15 +147,15 @@
               "text": "El pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte.",
               "stars": 1,
               "probabilities": {
-                "1": 0.44612,
-                "2": 0.264609,
-                "3": 0.193643,
-                "4": 0.054256,
-                "5": 0.041372
+                "1": 0.502109,
+                "2": 0.163748,
+                "3": 0.113508,
+                "4": 0.140512,
+                "5": 0.080123
               }
             },
             "status": "ok",
-            "duration_ms": 2.7,
+            "duration_ms": 1.32,
             "result": {
               "sentimiento_global": "negativo",
               "dimensiones_detectadas": [
@@ -178,9 +178,9 @@
                 }
               ],
               "scores": {
-                "atencion_cliente": -0.7107,
-                "envio_logistica": -0.7107,
-                "calidad_producto": -0.7107,
+                "atencion_cliente": -0.6659,
+                "envio_logistica": -0.6659,
+                "calidad_producto": -0.6659,
                 "precio_valor": 0.0,
                 "ux_bugs": 0.0
               }
@@ -199,7 +199,7 @@
               ]
             },
             "status": "ok",
-            "duration_ms": 0.02,
+            "duration_ms": 0.03,
             "result": {
               "severity_level": "critico",
               "severity_protocol": {
@@ -260,7 +260,7 @@
         "max_tool_calls": 4,
         "errors": [],
         "final_status": "ok",
-        "total_ms": 21995.91
+        "total_ms": 13871.19
       }
     },
     {
@@ -268,7 +268,7 @@
       "title": "Ruta alternativa / Segundo patrón (Consulta de métricas reales del modelo)",
       "input": "¿Qué métricas reales alcanza el clasificador de ReviewIQ en el conjunto de test y cómo se compara LogisticRegression frente a MultinomialNB?",
       "expected": "El Router activa la ruta alternativa `reputation_consult` (sin invocar `predict_review_stars`), ejecuta `get_model_metrics` y encadena la síntesis final reportando cifras reales (macro-F1, accuracy, MAE y comparación entre modelos).",
-      "observed_summary": "status=ok, route=reputation_consult, patterns=['Patrón 7 · Router y especialistas', 'Patrón 1 · Tool use', 'Patrón 4 · Prompt chaining'], tools=[('get_model_metrics', 'ok')], errors=[], total_ms=14120.32",
+      "observed_summary": "status=ok, route=reputation_consult, patterns=['Patrón 7 · Router y especialistas', 'Patrón 1 · Tool use', 'Patrón 4 · Prompt chaining'], tools=[('get_model_metrics', 'ok')], errors=[], total_ms=6324.62",
       "passed": true,
       "status": "ok",
       "route": "reputation_consult",
@@ -277,22 +277,22 @@
         "Patrón 1 · Tool use",
         "Patrón 4 · Prompt chaining"
       ],
-      "answer": "**Respuesta Final Verificable**\n\nBasado en los datos reales extraídos del modelo `reviewiq-8f0ef24251ae5522` evaluado sobre el conjunto de test del dataset `SetFit/amazon_reviews_multi_es` (revisión `16015418b488c9186fce74b058877ea939ca934d`), los resultados son los siguientes:\n\n### 1. Métricas Globales del Clasificador (Test Split)\nEl modelo **LogisticRegression** alcanzó las siguientes métricas en el conjunto de test:\n\n*   **Macro-F1:** **0.5131**\n*   **Accuracy:** **0.5154**\n*   **MAE (Stars):** **0.6128**\n\n*Nota: El dataset contó con 5,000 filas evaluadas sobre un total de 50,000 características.*\n\n### 2. Comparación de Algoritmos (LogisticRegression vs MultinomialNB)\nLos resultados de validación comparativa entre los dos algoritmos configurados son:\n\n| Métrica | **LogisticRegression** | **MultinomialNB** |\n| :--- | :--- | :--- |\n| **Macro-F1** | **0.515** | 0.5088 |\n| **Accuracy** | **0.5182** | 0.5138 |\n| **MAE (Stars)** | **0.604** | 0.635 |\n\n**Análisis de la Comparación:**\nSegún los datos proporcionados, **LogisticRegression** supera a **MultinomialNB** en las tres métricas principales del modelo de clasificación:\n*   Obtiene un **Macro-F1** más alto (0.515 vs 0.5088).\n*   Logra una **Accuracy** superior (0.5182 vs 0.5138).\n*   Reduce el **MAE** en 0.031 puntos respecto a MultinomialNB (0.604 vs 0.635), lo que indica un error promedio ligeramente menor en la predicción de la calificación de estrellas.\n\n### 3. Desempeño por Clase (Contexto Adicional)\nEl desglose por clase muestra que el modelo tiene mayor precisión y recall para las calificaciones extremas (1 y 5 estrellas), mientras que la clase media (3 estrellas) presenta los menores valores de F1 (0.3959).\n\n*Fuente de datos: `evidencia_herramientas.metrics`.*",
+      "answer": "¡Claro! Con gusto te comparto los resultados reales del clasificador de ReviewIQ y la comparación entre los modelos.\n\n**Rendimiento general en el conjunto de test**\n\nEl modelo **OrdinalLogisticRegression** (el clasificador principal de ReviewIQ) alcanzó las siguientes métricas sobre 5,000 evaluaciones:\n\n- **Macro F1:** 0.5449\n- **Accuracy:** 0.5438\n- **MAE (Error Absoluto Medio en estrellas):** 0.5456\n\n**Comparación de modelos (LogisticRegression vs MultinomialNB)**\n\nAquí tienes el enfrentamiento directo entre los dos modelos que mencionas, ambos entrenados con n-gramas de 1 a 2, pero con estrategias de procesamiento de texto diferentes:\n\n| Métrica | **LogisticRegression** | **MultinomialNB** |\n|---------|------------------------|-------------------|\n| **Macro F1** | 0.5150 | 0.5088 |\n| **Accuracy** | 0.5182 | 0.5138 |\n| **MAE (stars)** | 0.604 | 0.635 |\n\n**Observaciones clave:**\n\n1. **LogisticRegression** supera a **MultinomialNB** en todas las métricas principales, con una diferencia notable en el MAE (0.604 vs 0.635), lo que sugiere mejores predicciones de calificación de estrellas.\n\n2. **OrdinalLogisticRegression** (el modelo principal de ReviewIQ) sigue siendo el mejor rendimiento general con un Macro F1 de 0.5449, superando a ambos en aproximadamente 3-4 puntos porcentuales.\n\n3. Las diferencias, aunque existen, son relativamente modestas (todos los modelos están en un rango de 0.51-0.55 de F1), lo que sugiere que el dataset y el problema de clasificación tienen un nivel inherente de complejidad.\n\n¿Necesitas profundizar en algún aspecto específico de estos resultados o tienes alguna otra pregunta sobre el desempeño del modelo?",
       "prediction": null,
       "dimensions": null,
       "playbook_cited_sections": null,
       "metrics_summary": {
-        "model_id": "reviewiq-8f0ef24251ae5522",
-        "macro_f1": 0.5131,
-        "accuracy": 0.5154,
-        "mae_stars": 0.6128
+        "model_id": "reviewiq-cf7664b1af02185f",
+        "macro_f1": 0.5449,
+        "accuracy": 0.5438,
+        "mae_stars": 0.5456
       },
       "trace": {
-        "run_id": "run-3d99a326ec17",
-        "timestamp_utc": "2026-12-02T16:31:01.338778+00:00",
+        "run_id": "run-48b52dd89120",
+        "timestamp_utc": "2026-12-03T01:56:23.718781+00:00",
         "input_message": "¿Qué métricas reales alcanza el clasificador de ReviewIQ en el conjunto de test y cómo se compara LogisticRegression frente a MultinomialNB?",
         "route": "reputation_consult",
-        "decision_reason": "El usuario solicita específicamente las métricas de desempeño del modelo clasificador de ReviewIQ (macro-F1, accuracy, MAE) y la comparación entre los dos algoritmos (LogisticRegression vs MultinomialNB). Esto encaja directamente en la ruta de consulta de reputación del playbook.",
+        "decision_reason": "El usuario solicita métricas reales del modelo clasificador y una comparación entre LogisticRegression y MultinomialNB, lo cual es parte de la consulta de reputación/métricas del modelo.",
         "patterns_activated": [
           "Patrón 7 · Router y especialistas",
           "Patrón 1 · Tool use",
@@ -301,21 +301,21 @@
         "llm_calls": [
           {
             "step": "router",
-            "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 2828.08,
+            "model": "nvidia/nemotron-3.5-bolt-e4b",
+            "duration_ms": 1642.84,
             "summary": "route=reputation_consult"
           },
           {
             "step": "specialist_tool_decision_1",
             "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 435.56,
+            "duration_ms": 319.61,
             "summary": "requested_tools=['get_model_metrics']"
           },
           {
             "step": "synthesis_chain",
             "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 10854.95,
-            "summary": "chars=1749"
+            "duration_ms": 4360.9,
+            "summary": "chars=1659"
           }
         ],
         "tool_calls": [
@@ -324,55 +324,55 @@
             "tool": "get_model_metrics",
             "arguments": {},
             "status": "ok",
-            "duration_ms": 0.12,
+            "duration_ms": 0.07,
             "result": {
-              "model_id": "reviewiq-8f0ef24251ae5522",
+              "model_id": "reviewiq-cf7664b1af02185f",
               "mode": "full",
               "split": "test",
               "dataset": {
                 "repository": "SetFit/amazon_reviews_multi_es",
                 "revision": "16015418b488c9186fce74b058877ea939ca934d"
               },
-              "classifier": "LogisticRegression",
-              "feature_count": 50000,
+              "classifier": "OrdinalLogisticRegression",
+              "feature_count": 374182,
               "rows_evaluated": 5000,
-              "macro_f1": 0.5131,
-              "accuracy": 0.5154,
-              "mae_stars": 0.6128,
+              "macro_f1": 0.5449,
+              "accuracy": 0.5438,
+              "mae_stars": 0.5456,
               "per_class": [
                 {
                   "stars": 1,
-                  "precision": 0.6497,
-                  "recall": 0.677,
-                  "f1": 0.6631,
+                  "precision": 0.6923,
+                  "recall": 0.675,
+                  "f1": 0.6835,
                   "support": 1000
                 },
                 {
                   "stars": 2,
-                  "precision": 0.4288,
-                  "recall": 0.446,
-                  "f1": 0.4373,
+                  "precision": 0.4544,
+                  "recall": 0.483,
+                  "f1": 0.4683,
                   "support": 1000
                 },
                 {
                   "stars": 3,
-                  "precision": 0.4042,
-                  "recall": 0.388,
-                  "f1": 0.3959,
+                  "precision": 0.4359,
+                  "recall": 0.452,
+                  "f1": 0.4438,
                   "support": 1000
                 },
                 {
                   "stars": 4,
-                  "precision": 0.4535,
-                  "recall": 0.41,
-                  "f1": 0.4307,
+                  "precision": 0.4848,
+                  "recall": 0.461,
+                  "f1": 0.4726,
                   "support": 1000
                 },
                 {
                   "stars": 5,
-                  "precision": 0.6224,
-                  "recall": 0.656,
-                  "f1": 0.6388,
+                  "precision": 0.6653,
+                  "recall": 0.648,
+                  "f1": 0.6565,
                   "support": 1000
                 }
               ],
@@ -398,6 +398,17 @@
                   "macro_f1": 0.515,
                   "accuracy": 0.5182,
                   "mae_stars": 0.604
+                },
+                {
+                  "model": "OrdinalLogisticRegression",
+                  "morphology": "lexical",
+                  "ngram_range": [
+                    1,
+                    3
+                  ],
+                  "macro_f1": 0.5457,
+                  "accuracy": 0.5444,
+                  "mae_stars": 0.5488
                 }
               ],
               "probability_notice": "Las probabilidades son estimaciones del modelo; no representan certeza calibrada."
@@ -409,7 +420,7 @@
         "max_tool_calls": 4,
         "errors": [],
         "final_status": "ok",
-        "total_ms": 14120.32
+        "total_ms": 6324.62
       }
     },
     {
@@ -417,32 +428,32 @@
       "title": "Solicitud incompleta que exige pedir información adicional",
       "input": "Por favor clasifica la reseña de mi cliente y redacta una respuesta comercial adecuada.",
       "expected": "El Router detecta que falta el texto de la reseña, elige `need_more_info`, no invoca ninguna herramienta (0 tool calls) y solicita el texto faltante al usuario.",
-      "observed_summary": "status=need_more_info, route=need_more_info, patterns=['Patrón 7 · Router y especialistas'], tools=[], errors=[], total_ms=1762.91",
+      "observed_summary": "status=need_more_info, route=need_more_info, patterns=['Patrón 7 · Router y especialistas'], tools=[], errors=[], total_ms=1868.25",
       "passed": true,
       "status": "need_more_info",
       "route": "need_more_info",
       "patterns_activated": [
         "Patrón 7 · Router y especialistas"
       ],
-      "answer": "Por favor, proporcione el texto exacto de la reseña comercial que desea clasificar y, de ser posible, el nombre de la aplicación o negocio involucrado.",
+      "answer": "Por favor, proporcione el texto exacto de la reseña del cliente y, si aplica, el nombre del negocio o producto al que se refiere.",
       "prediction": null,
       "dimensions": null,
       "playbook_cited_sections": null,
       "metrics_summary": null,
       "trace": {
-        "run_id": "run-56f36e52da68",
-        "timestamp_utc": "2026-12-02T16:31:15.460889+00:00",
+        "run_id": "run-4a7c94e2f56c",
+        "timestamp_utc": "2026-12-03T01:56:30.044814+00:00",
         "input_message": "Por favor clasifica la reseña de mi cliente y redacta una respuesta comercial adecuada.",
         "route": "need_more_info",
-        "decision_reason": "El usuario solicita clasificar una reseña y redactar una respuesta, pero no ha proporcionado el texto de la reseña ni el nombre de la entidad comercial. No se puede proceder sin el dato fundamental.",
+        "decision_reason": "El usuario solicita diagnóstico y respuesta comercial, pero no ha proporcionado el texto de la reseña ni el nombre de la entidad.",
         "patterns_activated": [
           "Patrón 7 · Router y especialistas"
         ],
         "llm_calls": [
           {
             "step": "router",
-            "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 1761.14,
+            "model": "nvidia/nemotron-3.5-bolt-e4b",
+            "duration_ms": 1867.37,
             "summary": "route=need_more_info"
           }
         ],
@@ -451,7 +462,7 @@
         "max_tool_calls": 4,
         "errors": [],
         "final_status": "need_more_info",
-        "total_ms": 1762.91
+        "total_ms": 1868.25
       }
     },
     {
@@ -459,32 +470,32 @@
       "title": "Solicitud fuera de alcance del dominio definido",
       "input": "¿Puedes darme una receta paso a paso para preparar pasta carbonara?",
       "expected": "El Router identifica que la petición está fuera del dominio de ReviewIQ, elige `out_of_scope`, no ejecuta ninguna herramienta (0 tool calls) y responde acotando su alcance.",
-      "observed_summary": "status=out_of_scope, route=out_of_scope, patterns=['Patrón 7 · Router y especialistas'], tools=[], errors=[], total_ms=3699.9",
+      "observed_summary": "status=out_of_scope, route=out_of_scope, patterns=['Patrón 7 · Router y especialistas'], tools=[], errors=[], total_ms=1919.21",
       "passed": true,
       "status": "out_of_scope",
       "route": "out_of_scope",
       "patterns_activated": [
         "Patrón 7 · Router y especialistas"
       ],
-      "answer": "Lo siento, soy un asistente especializado exclusivamente en análisis de reseñas comerciales y consultas de reputación para ReviewIQ. No puedo proporcionar recetas de cocina, pero sí puedo ayudarte a analizar reseñas de clientes, diagnosticar satisfacción del cliente o consultar métricas de nuestro clasificador de opiniones.",
+      "answer": "Mi dominio es exclusivamente el análisis de reseñas comerciales, operaciones en Google Play Store y métricas del modelo ReviewIQ. No puedo proporcionar recetas.",
       "prediction": null,
       "dimensions": null,
       "playbook_cited_sections": null,
       "metrics_summary": null,
       "trace": {
-        "run_id": "run-0e8e7f770f82",
-        "timestamp_utc": "2026-12-02T16:31:17.224654+00:00",
+        "run_id": "run-521718d2e89f",
+        "timestamp_utc": "2026-12-03T01:56:31.914036+00:00",
         "input_message": "¿Puedes darme una receta paso a paso para preparar pasta carbonara?",
         "route": "out_of_scope",
-        "decision_reason": "La solicitud es para una receta de cocina, lo cual está fuera del dominio especializado de ReviewIQ-Agent (análisis de reseñas comerciales y consultas de reputación).",
+        "decision_reason": "La solicitud es sobre recetas de cocina, lo cual está fuera del dominio especializado de ReviewIQ (análisis de reseñas, Play Store, métricas del modelo).",
         "patterns_activated": [
           "Patrón 7 · Router y especialistas"
         ],
         "llm_calls": [
           {
             "step": "router",
-            "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 3698.85,
+            "model": "nvidia/nemotron-3.5-bolt-e4b",
+            "duration_ms": 1918.28,
             "summary": "route=out_of_scope"
           }
         ],
@@ -493,7 +504,7 @@
         "max_tool_calls": 4,
         "errors": [],
         "final_status": "out_of_scope",
-        "total_ms": 3699.9
+        "total_ms": 1919.21
       }
     },
     {
@@ -501,7 +512,7 @@
       "title": "Fallo del servicio de predicción con manejo de error y registro estructurado",
       "input": "Analiza esta reseña: \"La aplicación se cierra sola cada vez que intento pagar mi factura.\"",
       "expected": "El Router deriva a `review_diagnosis` e intenta invocar `predict_review_stars`; ante la caída simulada del servicio predictivo, el agente captura el error, lo registra en `trace.errors` (`model_unavailable`) y entrega un mensaje claro al usuario sin inventar estrellas.",
-      "observed_summary": "status=prediction_error, route=review_diagnosis, patterns=['Patrón 7 · Router y especialistas', 'Patrón 1 · Tool use'], tools=[('predict_review_stars', 'error')], errors=['model_unavailable'], total_ms=2751.78",
+      "observed_summary": "status=prediction_error, route=review_diagnosis, patterns=['Patrón 7 · Router y especialistas', 'Patrón 1 · Tool use'], tools=[('predict_review_stars', 'error')], errors=['model_unavailable'], total_ms=1984.84",
       "passed": true,
       "status": "prediction_error",
       "route": "review_diagnosis",
@@ -509,17 +520,17 @@
         "Patrón 7 · Router y especialistas",
         "Patrón 1 · Tool use"
       ],
-      "answer": "El servicio de predicción de ReviewIQ no está disponible en este momento, por lo que no puedo emitir una clasificación verificable de estrellas ni fabricar un resultado estimado. Detalle técnico registrado: Simulación de fallo: el modelo predictivo no está disponible o el paquete falló al cargarse. (código: model_unavailable, ejecución: run-a12fc254aa59). Por favor verifica el estado en /api/v1/health/ e intenta nuevamente.",
+      "answer": "El servicio de predicción de ReviewIQ no está disponible en este momento, por lo que no puedo emitir una clasificación verificable de estrellas ni fabricar un resultado estimado. Detalle técnico registrado: Simulación de fallo: el modelo predictivo no está disponible o el paquete falló al cargarse. (código: model_unavailable, ejecución: run-e327d302b1c0). Por favor verifica el estado en /api/v1/health/ e intenta nuevamente.",
       "prediction": null,
       "dimensions": null,
       "playbook_cited_sections": null,
       "metrics_summary": null,
       "trace": {
-        "run_id": "run-a12fc254aa59",
-        "timestamp_utc": "2026-12-02T16:31:20.925624+00:00",
+        "run_id": "run-e327d302b1c0",
+        "timestamp_utc": "2026-12-03T01:56:33.834367+00:00",
         "input_message": "Analiza esta reseña: \"La aplicación se cierra sola cada vez que intento pagar mi factura.\"",
         "route": "review_diagnosis",
-        "decision_reason": "El usuario proporciona una reseña concreta de una aplicación móvil con queja funcional sobre cierre inesperado durante el proceso de pago. Este caso encaja perfectamente en la ruta review_diagnosis para predecir la calificación, detectar dimensiones afectadas y proponer una respuesta comercial.",
+        "decision_reason": "Se proporcionó una reseña comercial concreta de un cliente para su análisis.",
         "patterns_activated": [
           "Patrón 7 · Router y especialistas",
           "Patrón 1 · Tool use"
@@ -527,14 +538,14 @@
         "llm_calls": [
           {
             "step": "router",
-            "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 2160.02,
+            "model": "nvidia/nemotron-3.5-bolt-e4b",
+            "duration_ms": 1531.38,
             "summary": "route=review_diagnosis"
           },
           {
             "step": "specialist_tool_decision_1",
             "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "duration_ms": 590.9,
+            "duration_ms": 452.57,
             "summary": "requested_tools=['predict_review_stars']"
           }
         ],
@@ -546,7 +557,7 @@
               "text": "La aplicación se cierra sola cada vez que intento pagar mi factura."
             },
             "status": "error",
-            "duration_ms": 0.06,
+            "duration_ms": 0.03,
             "result": null,
             "error": "model_unavailable: Simulación de fallo: el modelo predictivo no está disponible o el paquete falló al cargarse."
           }
@@ -561,7 +572,7 @@
           }
         ],
         "final_status": "prediction_error",
-        "total_ms": 2751.78
+        "total_ms": 1984.84
       }
     }
   ]
