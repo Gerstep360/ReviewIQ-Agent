@@ -20,7 +20,7 @@ Cuando un usuario o analista interactúa con **ReviewIQ-Agent** en lenguaje natu
 
 ### Información de entrada
 - `message` (`string`, obligatorio, 1–3.000 caracteres): solicitud en lenguaje natural enviada desde la interfaz web (`#/agente`) o vía `POST /api/v1/agent/run/`.
-- `history` (`list[{role, content}]`, opcional, acotado a los últimos 10 turnos): memoria conversacional multi-turno enviada al router, al bucle de herramientas y a la síntesis final.
+- `history` (`list[{role, content}]`, opcional, acotado a los últimos 8 turnos): memoria conversacional multi-turno enviada al router, al bucle de herramientas y a la síntesis final.
 
 ### Resultado verificable entregado al usuario
 Objeto estructurado y renderizado en la vista **Agente IA** (`frontend/src/pages/AgentPage.tsx`) que incluye:

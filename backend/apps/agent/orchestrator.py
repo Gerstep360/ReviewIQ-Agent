@@ -177,7 +177,7 @@ class ReviewIQAgent:
         if history is not None:
             if not isinstance(history, list):
                 raise ValueError('El campo "history" debe ser una lista de turnos.')
-            for item in history[-6:]:
+            for item in history[-8:]:
                 if (
                     isinstance(item, dict)
                     and item.get('role') in ('user', 'assistant')

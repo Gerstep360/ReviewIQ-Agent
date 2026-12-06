@@ -86,7 +86,7 @@ def make_classifier(name: str, *, seed: int = 42, parameter: float = 1.0, max_it
     if name == "LogisticRegression":
         return LogisticRegression(C=parameter, solver="lbfgs", max_iter=max_iter, random_state=seed)
     if name == "OrdinalLogisticRegression":
-        return OrdinalLogisticRegression(C=parameter, solver="saga", tol=1e-3, max_iter=max_iter, random_state=seed)
+        return OrdinalLogisticRegression(C=parameter, solver="saga", tol=1e-3, max_iter=min(max_iter, 200), random_state=seed)
     raise ValueError("Solo se admiten MultinomialNB, LogisticRegression y OrdinalLogisticRegression.")
 
 

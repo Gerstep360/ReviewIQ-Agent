@@ -27,7 +27,7 @@
 py -3.11 -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
-2. Copiar `.env.example` a `backend/.env` y configurar tu clave privada de NVIDIA NIM (**nunca subir `backend/.env` a Git**):
+2. Copiar `.env.example` a `backend/.env` (`backend/settings.py` lo carga automáticamente) y configurar tu clave privada de NVIDIA NIM (**nunca subir `backend/.env` a Git**):
 ```env
 NVIDIA_API_KEY=nvapi-tu-clave-local
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
@@ -36,7 +36,11 @@ AGENT_MAX_TOOL_CALLS=4
 AGENT_LLM_TIMEOUT_SECONDS=45
 AGENT_LOG_FILE=logs/agent_runs.jsonl
 ```
-3. Aplicar migraciones locales y levantar el backend y frontend:
+3. Reproducir/verificar el paquete local del modelo ML (`ml/artifacts/full/`, excluido de Git por tamaño):
+```powershell
+.\venv\Scripts\python.exe -m ml.training.train --mode full --seed 42
+```
+4. Aplicar migraciones locales y levantar el backend y frontend:
 ```powershell
 .\venv\Scripts\python.exe manage.py migrate
 .\venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
@@ -47,7 +51,7 @@ cd frontend
 npm install
 npm run dev
 ```
-4. Abrir en el navegador **`http://127.0.0.1:5173/#/agente`** (pestaña **Agente IA** en la barra lateral).
+5. Abrir en el navegador **`http://127.0.0.1:5173/#/agente`** (pestaña **Agente IA**).
 
 ### Reproducir los 5 casos de prueba obligatorios
 
@@ -66,7 +70,6 @@ npx vitest run src/tests/agent.test.tsx
 
 ### Documentación del Proyecto Final
 - **Informe técnico breve (diagrama Mermaid, justificación de patrones, matriz de pruebas y declaración de IA):** [`INFORME_TECNICO.md`](INFORME_TECNICO.md)
-- **Guion de defensa (máx. 2 minutos):** [`DEFENSA_2MIN.md`](DEFENSA_2MIN.md)
 - **Evidencias y logs reales de los 5 casos:** [`reports/agent_test_evidence.json`](reports/agent_test_evidence.json)
 
 ---
@@ -77,7 +80,7 @@ La referencia vigente es [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): Django/DR
 
 La arquitectura inicial y las **fases B (datos y EDA), C (pipeline NLP), D (modelado ML), E (reproducción y artefactos), F (backend REST) y G (frontend conectado)** están implementadas. React consume la API Django/DRF para predicciones, trazas NLP y métricas reales; la aplicación incluye metodología y limitaciones. La verificación final de entrega corresponde a H.
 
-`venv/`, `node_modules/`, los datos restringidos y los artefactos generados se excluyen de Git. `.env.example` enumera las variables de configuración: deben exportarse en la terminal; Django aún no carga archivos `.env` automáticamente. La clave de desarrollo es pública y solo sirve en local; con `DJANGO_DEBUG=False` se exige `DJANGO_SECRET_KEY`.
+`venv/`, `node_modules/`, los datos restringidos y los artefactos generados se excluyen de Git. `.env.example` enumera las variables de configuración; al copiarlo a `backend/.env`, `backend/settings.py` lo carga automáticamente en desarrollo. La clave de desarrollo es pública y solo sirve en local; con `DJANGO_DEBUG=False` se exige `DJANGO_SECRET_KEY`.
 
 Comprobación mínima del backend desde PowerShell con Python 3.11:
 
