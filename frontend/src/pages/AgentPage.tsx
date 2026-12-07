@@ -37,6 +37,7 @@ interface ReproducibleTestCase {
   title: string
   desc: string
   prompt: string
+  simulatePredictionFailure?: boolean
 }
 
 interface AgentPageProps {
@@ -92,6 +93,16 @@ const REPRODUCIBLE_TESTS: ReproducibleTestCase[] = [
     title: 'Caso 4 · Fuera de alcance (out_of_scope)',
     desc: 'Pregunta culinaria ajena al dominio → acota alcance (0 tools)',
     prompt: '¿Puedes darme una receta paso a paso para preparar pasta carbonara?',
+  },
+  {
+    id: 'caso-5',
+    badge: 'C5',
+    color: '#ef4444',
+    title: 'Caso 5 · Fallo del servicio de predicción (HTTP 503)',
+    desc: 'Simula caída controlada del modelo ML → registra error y responde sin inventar estrellas',
+    prompt:
+      'Analiza esta reseña: "La aplicación se cierra sola cada vez que intento pagar mi factura."',
+    simulatePredictionFailure: true,
   },
   {
     id: 'playstore',
@@ -501,7 +512,10 @@ export function AgentPage({
     setPending(false)
   }
 
-  async function submitPrompt(customPrompt?: string) {
+  async function submitPrompt(
+    customPrompt?: string,
+    options?: { simulatePredictionFailure?: boolean },
+  ) {
     const text = (customPrompt ?? input).trim()
     if (!text || pending) return
 
@@ -579,7 +593,13 @@ export function AgentPage({
     }
 
     try {
-      const res = await runAgentStream(text, history, handleStreamEvent, controller.signal)
+      const res = await runAgentStream(
+        text,
+        history,
+        handleStreamEvent,
+        controller.signal,
+        options,
+      )
       const assistantMsg: ChatItem = {
         id: res.run_id || `a-${Date.now()}`,
         role: 'assistant',
@@ -817,7 +837,12 @@ export function AgentPage({
                     role="menuitem"
                     className="gpt-plus-row"
                     disabled={pending}
-                    onClick={() => void submitPrompt(tc.prompt)}
+                    onClick={() =>
+                      void submitPrompt(
+                        tc.prompt,
+                        tc.simulatePredictionFailure ? { simulatePredictionFailure: true } : undefined,
+                      )
+                    }
                   >
                     <span
                       className="gpt-plus-badge"

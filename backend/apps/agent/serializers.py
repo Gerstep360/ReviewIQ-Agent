@@ -22,6 +22,7 @@ class AgentRunRequestSerializer(StrictObjectSerializer):
         },
     )
     history = HistoryTurnSerializer(many=True, required=False, default=list)
+    simulate_prediction_failure = serializers.BooleanField(required=False, default=False)
 
     def validate_message(self, value: str) -> str:
         if not value or not value.strip():
