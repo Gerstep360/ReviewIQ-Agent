@@ -25,12 +25,104 @@ interface AutocompleteOption {
   action?: 'clear'
 }
 
+interface ReproducibleTestCase {
+  id: string
+  badge: string
+  color: string
+  title: string
+  desc: string
+  prompt: string
+}
+
 interface AgentPageProps {
   threads?: ChatThread[]
   activeThreadId?: string | null
   onThreadsChange?: (updater: (prev: ChatThread[]) => ChatThread[]) => void
   onActiveThreadChange?: (id: string | null) => void
 }
+
+const REPRODUCIBLE_TESTS: ReproducibleTestCase[] = [
+  {
+    id: 'caso-1',
+    badge: 'C1',
+    color: '#38bdf8',
+    title: 'Caso 1 · Diagnóstico Google Play (CU-21)',
+    desc: 'Reseña negativa real → 1★ + 5 dimensiones + respuesta desarrollador',
+    prompt:
+      'Analiza esta reseña de Google Play de una app de delivery y propón la respuesta del desarrollador: "La app se traba al pagar, el pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte."',
+  },
+  {
+    id: 'caso-2',
+    badge: 'C2',
+    color: '#34d399',
+    title: 'Caso 2 · Métricas reales del modelo (CU-22)',
+    desc: 'Macro-F1, Accuracy, MAE y comparativa LogisticRegression vs MultinomialNB',
+    prompt:
+      '¿Qué métricas reales alcanza el clasificador de ReviewIQ en el conjunto de test y cómo se compara LogisticRegression frente a MultinomialNB?',
+  },
+  {
+    id: 'caso-3',
+    badge: 'C3',
+    color: '#fbbf24',
+    title: 'Caso 3 · Solicitud incompleta (need_more_info)',
+    desc: 'Sin texto de reseña → solicita información sin inventar estrellas (0 tools)',
+    prompt:
+      'Por favor clasifica la reseña de Google Play de mi app y redacta una respuesta del desarrollador.',
+  },
+  {
+    id: 'caso-4',
+    badge: 'C4',
+    color: '#f87171',
+    title: 'Caso 4 · Fuera de alcance (out_of_scope)',
+    desc: 'Pregunta culinaria ajena al dominio → acota alcance (0 tools)',
+    prompt: '¿Puedes darme una receta paso a paso para preparar pasta carbonara?',
+  },
+  {
+    id: 'playstore',
+    badge: 'GP',
+    color: '#a78bfa',
+    title: 'CU-24 · Buscar y analizar Clash Royale en Google Play',
+    desc: 'Extrae 8 comentarios reales, clasifica con ML y guarda en categoría juegos',
+    prompt:
+      'Busca el juego "Clash Royale" en Google Play, analiza sus últimos 8 comentarios reales con ReviewIQ y guárdalo en la categoría juegos.',
+  },
+  {
+    id: 'cu-26',
+    badge: '26',
+    color: '#60a5fa',
+    title: 'CU-26 · Comparar reputación entre competidores',
+    desc: 'Benchmarking DemoDelivery Norte vs DemoDelivery Sur (2026-02 a 2026-05)',
+    prompt:
+      'Compara la reputación de DemoDelivery Norte y DemoDelivery Sur entre 2026-02-01 y 2026-05-01.',
+  },
+  {
+    id: 'cu-28',
+    badge: '28',
+    color: '#fb923c',
+    title: 'CU-28 · Detectar problemas recurrentes',
+    desc: 'TF-IDF + clustering aglomerativo en reseñas negativas de DemoDelivery Norte',
+    prompt:
+      'Detecta los problemas recurrentes en las reseñas negativas de DemoDelivery Norte entre 2026-02-01 y 2026-05-01.',
+  },
+  {
+    id: 'cu-27',
+    badge: '27',
+    color: '#2dd4bf',
+    title: 'CU-27 · Plan de mejora comercial priorizado',
+    desc: 'Priorización por priority_score, playbook SEC-* e indicadores medibles',
+    prompt:
+      'Genera un plan de mejora comercial priorizado para DemoDelivery Norte entre 2026-02-01 y 2026-05-01 con el objetivo de reducir demoras de entrega.',
+  },
+  {
+    id: 'cu-29',
+    badge: '29',
+    color: '#c084fc',
+    title: 'CU-29 · Evolución temporal mensual',
+    desc: 'Serie mensual UTC con periodo vacío null sin interpolación',
+    prompt:
+      'Muestra la evolución temporal mensual de reputación de DemoDelivery Norte entre 2026-02-01 y 2026-05-01.',
+  },
+]
 
 const SLASH_COMMANDS: AutocompleteOption[] = [
   {
@@ -187,37 +279,6 @@ const AT_TOOLS: AutocompleteOption[] = [
   },
 ]
 
-const SUGGESTIONS = [
-  {
-    id: 'diag',
-    color: '#38bdf8',
-    label: 'Evalúa una reseña negativa de Google Play y redacta la respuesta del desarrollador',
-    prompt:
-      'Analiza esta reseña de Google Play de una app de delivery y propón la respuesta del desarrollador: "La app se traba al pagar, el pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte."',
-  },
-  {
-    id: 'playstore',
-    color: '#a78bfa',
-    label: 'Busca "Clash Royale" en Google Play, analiza sus últimos comentarios y guárdalo en juegos',
-    prompt:
-      'Busca el juego "Clash Royale" en Google Play, analiza sus últimos 8 comentarios reales con ReviewIQ y guárdalo en la categoría juegos.',
-  },
-  {
-    id: 'metrics',
-    color: '#34d399',
-    label: 'Consulta las métricas reales del clasificador ML (LogisticRegression vs MultinomialNB)',
-    prompt:
-      '¿Qué métricas reales alcanza el clasificador de ReviewIQ en evaluación y cómo se compara LogisticRegression contra MultinomialNB?',
-  },
-  {
-    id: 'intel',
-    color: '#fbbf24',
-    label: 'Compara la reputación de DemoDelivery Norte y DemoDelivery Sur entre 2026-02-01 y 2026-05-01',
-    prompt:
-      'Compara la reputación de DemoDelivery Norte y DemoDelivery Sur entre 2026-02-01 y 2026-05-01.',
-  },
-]
-
 const ROUTE_LABELS: Record<string, string> = {
   review_diagnosis: 'Diagnóstico Google Play',
   reputation_consult: 'Métricas y Catálogo',
@@ -278,8 +339,11 @@ export function AgentPage({
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [menuIndex, setMenuIndex] = useState(0)
   const [menuDismissed, setMenuDismissed] = useState(false)
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false)
+  const [plusTab, setPlusTab] = useState<'tests' | 'slash' | 'tools'>('tests')
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const composerRef = useRef<HTMLFormElement | null>(null)
   const threadEndRef = useRef<HTMLDivElement | null>(null)
 
   const activeThread = useMemo(
@@ -294,6 +358,17 @@ export function AgentPage({
       .catch(() => setAgentHealth(null))
     void refreshLogs()
   }, [])
+
+  useEffect(() => {
+    if (!plusMenuOpen) return
+    const onDocClick = (ev: MouseEvent) => {
+      if (composerRef.current && !composerRef.current.contains(ev.target as Node)) {
+        setPlusMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [plusMenuOpen])
 
   useEffect(() => {
     if (messages.length > 0 || pending) {
@@ -368,29 +443,44 @@ export function AgentPage({
     setActiveTab('chat')
     setError(null)
     setInput('')
+    setPlusMenuOpen(false)
     setMenuDismissed(false)
     window.requestAnimationFrame(() => textareaRef.current?.focus())
   }
 
-  function applyAutocomplete(option: AutocompleteOption) {
-    if (option.action === 'clear') {
+  function insertTextOption(opt: AutocompleteOption) {
+    if (opt.action === 'clear') {
       startNewChat()
       return
     }
-    if (!activeAutocomplete) return
-    const { startIndex, endIndex } = activeAutocomplete
-    const nextValue =
-      input.slice(0, startIndex) + option.insertText + input.slice(endIndex)
-    setInput(nextValue)
+    setPlusMenuOpen(false)
     setMenuDismissed(false)
-    window.requestAnimationFrame(() => {
-      const el = textareaRef.current
-      if (el) {
-        el.focus()
-        const pos = startIndex + option.insertText.length
-        el.setSelectionRange(pos, pos)
-      }
-    })
+    if (activeAutocomplete) {
+      const { startIndex, endIndex } = activeAutocomplete
+      const nextValue =
+        input.slice(0, startIndex) + opt.insertText + input.slice(endIndex)
+      setInput(nextValue)
+      window.requestAnimationFrame(() => {
+        const el = textareaRef.current
+        if (el) {
+          el.focus()
+          const pos = startIndex + opt.insertText.length
+          el.setSelectionRange(pos, pos)
+        }
+      })
+    } else {
+      const nextValue = input.trim()
+        ? `${input.trimEnd()} ${opt.insertText}`
+        : opt.insertText
+      setInput(nextValue)
+      window.requestAnimationFrame(() => {
+        const el = textareaRef.current
+        if (el) {
+          el.focus()
+          el.setSelectionRange(nextValue.length, nextValue.length)
+        }
+      })
+    }
   }
 
   function copyReply(id: string, text: string) {
@@ -404,6 +494,7 @@ export function AgentPage({
     if (!text || pending) return
 
     setActiveTab('chat')
+    setPlusMenuOpen(false)
     setError(null)
     setPending(true)
     setActiveStage(1)
@@ -487,158 +578,280 @@ export function AgentPage({
 
   const isEmptyChat = messages.length === 0 && !pending
 
-  const renderComposer = (centered: boolean) => (
-    <form
-      className={`gpt-composer-form ${centered ? 'is-centered' : 'is-docked'}`}
-      onSubmit={(e) => {
-        e.preventDefault()
-        void submitPrompt()
-      }}
-    >
-      {activeAutocomplete && (
-        <div
-          className="gpt-popover"
-          role="listbox"
-          aria-label={
-            activeAutocomplete.trigger === '/'
-              ? 'Comandos rápidos'
-              : 'Herramientas del agente'
-          }
-        >
-          <div className="gpt-popover-head">
-            <span>
-              {activeAutocomplete.trigger === '/'
-                ? 'Comandos rápidos (/)'
-                : 'Herramientas (@)'}
-            </span>
-            <span className="gpt-muted">↑↓ · Enter · Esc</span>
-          </div>
-          <div className="gpt-popover-list">
-            {activeAutocomplete.items.map((opt, idx) => (
-              <button
-                key={opt.id}
-                type="button"
-                role="option"
-                aria-selected={idx === menuIndex}
-                className={`gpt-popover-item ${idx === menuIndex ? 'is-selected' : ''}`}
-                onMouseDown={(e) => {
-                  e.preventDefault()
-                  applyAutocomplete(opt)
-                }}
-              >
-                <code>{opt.label}</code>
-                <span>{opt.desc}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+  const renderComposer = (centered: boolean) => {
+    const popoverPosClass = centered ? 'is-below' : 'is-above'
 
-      <div className="gpt-pill-box">
-        <button
-          type="button"
-          className="gpt-pill-plus"
-          title="Comandos rápidos (/)"
-          aria-label="Abrir comandos rápidos"
-          onClick={() => {
-            setInput((prev) => (prev ? `${prev.trimEnd()} /` : '/'))
-            setMenuDismissed(false)
-            textareaRef.current?.focus()
-          }}
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-          </svg>
-        </button>
-
-        <label htmlFor="agent-input" className="sr-only">
-          Solicitud para ReviewIQ-Agent
-        </label>
-        <textarea
-          ref={textareaRef}
-          id="agent-input"
-          className="gpt-textarea"
-          rows={1}
-          maxLength={3000}
-          value={input}
-          onChange={(e) => {
-            setInput(e.target.value)
-            setMenuDismissed(false)
-          }}
-          placeholder="Preguntar a ReviewIQ"
-          disabled={pending}
-          onKeyDown={(e) => {
-            if (activeAutocomplete) {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault()
-                setMenuIndex((i) => (i + 1) % activeAutocomplete.items.length)
-                return
-              }
-              if (e.key === 'ArrowUp') {
-                e.preventDefault()
-                setMenuIndex(
-                  (i) =>
-                    (i - 1 + activeAutocomplete.items.length) %
-                    activeAutocomplete.items.length,
-                )
-                return
-              }
-              if (e.key === 'Enter' || e.key === 'Tab') {
-                e.preventDefault()
-                const chosen = activeAutocomplete.items[menuIndex]
-                if (chosen) applyAutocomplete(chosen)
-                return
-              }
-              if (e.key === 'Escape') {
-                e.preventDefault()
-                setMenuDismissed(true)
-                return
-              }
-            }
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              void submitPrompt()
-            }
-          }}
-        />
-
-        <div className="gpt-pill-actions">
+    return (
+      <form
+        ref={composerRef}
+        className={`gpt-composer-form ${centered ? 'is-centered' : 'is-docked'}`}
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submitPrompt()
+        }}
+      >
+        <div className="gpt-pill-box">
           <button
             type="button"
-            className="gpt-tool-trigger"
-            title="Mencionar herramienta (@)"
+            className={`gpt-pill-plus ${plusMenuOpen ? 'is-open' : ''}`}
+            title="Pruebas reproducibles, comandos / y herramientas @"
+            aria-label="Abrir menú de pruebas, comandos y herramientas"
+            aria-expanded={plusMenuOpen}
             onClick={() => {
-              setInput((prev) => (prev ? `${prev.trimEnd()} @` : '@'))
-              setMenuDismissed(false)
-              textareaRef.current?.focus()
+              setPlusMenuOpen((v) => !v)
+              setMenuDismissed(true)
             }}
           >
-            @ Tools
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 5v14M5 12h14" strokeLinecap="round" />
+            </svg>
           </button>
 
-          <button
-            type="submit"
-            className={`gpt-send-circle ${input.trim() ? 'is-ready' : ''}`}
-            disabled={pending || !input.trim()}
-            aria-label="Enviar a ReviewIQ-Agent"
-            title="Enviar"
-          >
-            {pending ? (
-              <span className="gpt-spinner" aria-hidden="true" />
-            ) : (
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4">
-                <path d="M12 19V5M5 12l7-7 7 7" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            )}
-          </button>
+          <label htmlFor="agent-input" className="sr-only">
+            Solicitud para ReviewIQ-Agent
+          </label>
+          <textarea
+            ref={textareaRef}
+            id="agent-input"
+            className="gpt-textarea"
+            rows={1}
+            maxLength={3000}
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value)
+              setMenuDismissed(false)
+              setPlusMenuOpen(false)
+            }}
+            placeholder="Preguntar a ReviewIQ"
+            disabled={pending}
+            onKeyDown={(e) => {
+              if (activeAutocomplete) {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault()
+                  setMenuIndex((i) => (i + 1) % activeAutocomplete.items.length)
+                  return
+                }
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  setMenuIndex(
+                    (i) =>
+                      (i - 1 + activeAutocomplete.items.length) %
+                      activeAutocomplete.items.length,
+                  )
+                  return
+                }
+                if (e.key === 'Enter' || e.key === 'Tab') {
+                  e.preventDefault()
+                  const chosen = activeAutocomplete.items[menuIndex]
+                  if (chosen) insertTextOption(chosen)
+                  return
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setMenuDismissed(true)
+                  return
+                }
+              }
+              if (e.key === 'Escape' && plusMenuOpen) {
+                e.preventDefault()
+                setPlusMenuOpen(false)
+                return
+              }
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                void submitPrompt()
+              }
+            }}
+          />
+
+          <div className="gpt-pill-actions">
+            <button
+              type="button"
+              className="gpt-tool-trigger"
+              title="Comandos rápidos (/)"
+              onClick={() => {
+                setPlusTab('slash')
+                setPlusMenuOpen(true)
+                setMenuDismissed(true)
+              }}
+            >
+              /
+            </button>
+            <button
+              type="button"
+              className="gpt-tool-trigger"
+              title="Herramientas del agente (@)"
+              onClick={() => {
+                setPlusTab('tools')
+                setPlusMenuOpen(true)
+                setMenuDismissed(true)
+              }}
+            >
+              @
+            </button>
+
+            <button
+              type="submit"
+              className={`gpt-send-blue ${input.trim() ? 'is-ready' : ''}`}
+              disabled={pending || !input.trim()}
+              aria-label="Enviar a ReviewIQ-Agent"
+              title="Enviar"
+            >
+              {pending ? (
+                <span className="gpt-spinner" aria-hidden="true" />
+              ) : (
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4">
+                  <path d="M12 19V5M5 12l7-7 7 7" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </button>
+          </div>
         </div>
-      </div>
-    </form>
-  )
+
+        {/* Menú rico del botón + (Pruebas reproducibles · Comandos / · Tools @) */}
+        {plusMenuOpen && !activeAutocomplete && (
+          <div className={`gpt-plus-menu ${popoverPosClass}`} role="menu" aria-label="Menú rápido ReviewIQ">
+            <div className="gpt-plus-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={plusTab === 'tests'}
+                className={plusTab === 'tests' ? 'is-active' : ''}
+                onClick={() => setPlusTab('tests')}
+              >
+                Pruebas reproducibles
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={plusTab === 'slash'}
+                className={plusTab === 'slash' ? 'is-active' : ''}
+                onClick={() => setPlusTab('slash')}
+              >
+                Comandos /
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={plusTab === 'tools'}
+                className={plusTab === 'tools' ? 'is-active' : ''}
+                onClick={() => setPlusTab('tools')}
+              >
+                Herramientas @
+              </button>
+            </div>
+
+            <div className="gpt-plus-list">
+              {plusTab === 'tests' &&
+                REPRODUCIBLE_TESTS.map((tc) => (
+                  <button
+                    key={tc.id}
+                    type="button"
+                    role="menuitem"
+                    className="gpt-plus-row"
+                    disabled={pending}
+                    onClick={() => void submitPrompt(tc.prompt)}
+                  >
+                    <span
+                      className="gpt-plus-badge"
+                      style={{ color: tc.color, borderColor: `${tc.color}44`, background: `${tc.color}18` }}
+                    >
+                      {tc.badge}
+                    </span>
+                    <span className="gpt-plus-row-text">
+                      <strong>{tc.title}</strong>
+                      <span>{tc.desc}</span>
+                    </span>
+                  </button>
+                ))}
+
+              {plusTab === 'slash' &&
+                SLASH_COMMANDS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="menuitem"
+                    className="gpt-plus-row"
+                    onClick={() => insertTextOption(opt)}
+                  >
+                    <span className="gpt-plus-badge is-cmd">/</span>
+                    <span className="gpt-plus-row-text">
+                      <strong>{opt.label}</strong>
+                      <span>{opt.desc}</span>
+                    </span>
+                  </button>
+                ))}
+
+              {plusTab === 'tools' &&
+                AT_TOOLS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="menuitem"
+                    className="gpt-plus-row"
+                    onClick={() => insertTextOption(opt)}
+                  >
+                    <span className="gpt-plus-badge is-tool">@</span>
+                    <span className="gpt-plus-row-text">
+                      <strong>{opt.label}</strong>
+                      <span>{opt.desc}</span>
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        )}
+
+        {/* Autocompletado instantáneo al escribir / o @ */}
+        {activeAutocomplete && (
+          <div
+            className={`gpt-plus-menu ${popoverPosClass}`}
+            role="listbox"
+            aria-label={
+              activeAutocomplete.trigger === '/'
+                ? 'Comandos rápidos'
+                : 'Herramientas del agente'
+            }
+          >
+            <div className="gpt-popover-head">
+              <span>
+                {activeAutocomplete.trigger === '/'
+                  ? 'Comandos rápidos (/)'
+                  : 'Invocar herramienta (@)'}
+              </span>
+              <span className="gpt-muted">↑↓ · Enter · Esc</span>
+            </div>
+            <div className="gpt-plus-list">
+              {activeAutocomplete.items.map((opt, idx) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="option"
+                  aria-selected={idx === menuIndex}
+                  className={`gpt-plus-row ${idx === menuIndex ? 'is-selected' : ''}`}
+                  onMouseDown={(e) => {
+                    e.preventDefault()
+                    insertTextOption(opt)
+                  }}
+                >
+                  <span className={`gpt-plus-badge ${opt.trigger === '/' ? 'is-cmd' : 'is-tool'}`}>
+                    {opt.trigger}
+                  </span>
+                  <span className="gpt-plus-row-text">
+                    <strong>{opt.label}</strong>
+                    <span>{opt.desc}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </form>
+    )
+  }
 
   return (
     <div className="gpt-agent-canvas">
-      {/* Sub-barra limpia del chat: modelo · switch Chat/Actividad · estado */}
       <div className="gpt-subbar">
         <div className="gpt-subbar-left">
           <span className="gpt-topbar-model">
@@ -775,24 +988,20 @@ export function AgentPage({
 
             {renderComposer(true)}
 
-            <div className="gpt-suggestions" aria-label="Sugerencias rápidas">
-              {SUGGESTIONS.map((sug) => (
+            {!plusMenuOpen && !activeAutocomplete && (
+              <div className="gpt-empty-hint-row">
                 <button
-                  key={sug.id}
                   type="button"
-                  className="gpt-suggestion-row"
-                  disabled={pending}
-                  onClick={() => void submitPrompt(sug.prompt)}
+                  className="gpt-what-btn"
+                  onClick={() => {
+                    setPlusTab('tests')
+                    setPlusMenuOpen(true)
+                  }}
                 >
-                  <span
-                    className="gpt-sug-icon"
-                    style={{ background: sug.color }}
-                    aria-hidden="true"
-                  />
-                  <span>{sug.label}</span>
+                  Pruebas reproducibles y comandos
                 </button>
-              ))}
-            </div>
+              </div>
+            )}
           </div>
         </section>
       ) : (

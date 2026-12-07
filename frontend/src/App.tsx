@@ -46,7 +46,7 @@ const currentPage = () => {
 
 function App() {
   const [page, setPage] = useState(currentPage)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [drawerOpen, setDrawerOpen] = useState(true)
   const [threads, setThreads] = useState<ChatThread[]>(loadStoredThreads)
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -155,20 +155,82 @@ function App() {
 
   const online = Boolean(health.data)
   const visibleNav = navigation.filter((item) => !item.adminOnly || user?.role === 'admin')
+  const showChatDrawer = drawerOpen && page === 'agente'
 
   return (
-    <div className={`cgpt-app ${sidebarOpen ? 'is-sb-open' : 'is-sb-closed'}`}>
+    <div className={`cgpt-app-dual ${showChatDrawer ? 'is-drawer-open' : 'is-drawer-closed'}`}>
       <a className="skip-link" href="#main-content">
         Saltar al contenido
       </a>
 
-      {/* Sidebar unificada estilo ChatGPT para TODA la app */}
-      <aside className="cgpt-sidebar" aria-label="Navegación principal ReviewIQ">
+      {/* 1. RAIL FAR-LEFT: EXCLUSIVO PARA CAMBIO DE PAGINA */}
+      <nav className="cgpt-rail" aria-label="Navegación entre páginas">
+        <div className="cgpt-rail-top">
+          {visibleNav.map((item) => {
+            const active = page === item.id
+            return (
+              <a
+                key={item.id}
+                href={`#/${item.id}`}
+                aria-current={active ? 'page' : undefined}
+                aria-label={item.name}
+                title={item.name}
+                className={`cgpt-rail-btn ${active ? 'is-active' : ''}`}
+              >
+                <Icon name={item.icon} />
+              </a>
+            )
+          })}
+        </div>
+
+        <div className="cgpt-rail-bottom">
+          <button
+            type="button"
+            className="cgpt-rail-btn"
+            title={online ? 'API Activa (clic para refrescar)' : 'Reconectar API'}
+            aria-label="Comprobar API"
+            onClick={() => {
+              void health.reload()
+              void metrics.reload()
+            }}
+          >
+            <span
+              className={`connection-indicator ${health.pending ? 'checking' : online ? 'connected' : 'disconnected'}`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {user ? (
+            <button
+              type="button"
+              className="cgpt-rail-avatar"
+              title={`${user.nombre} (${user.role === 'admin' ? 'Admin' : 'Usuario'}) — Clic para cerrar sesión`}
+              aria-label={`Usuario ${user.nombre}`}
+              onClick={handleLogout}
+            >
+              {(user.nombre || 'U').slice(0, 2).toUpperCase()}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="cgpt-rail-avatar is-guest"
+              title="Iniciar sesión"
+              aria-label="Iniciar sesión"
+              onClick={() => openAuth(false)}
+            >
+              ?
+            </button>
+          )}
+        </div>
+      </nav>
+
+      {/* 2. DRAWER DERECHITO AL RAIL: PURO CHATS (ESTILO CHATGPT) */}
+      <aside className="cgpt-chat-drawer" aria-label="Historial de chats">
         <div className="cgpt-sb-top">
           <button
             type="button"
             className="cgpt-sb-brand"
-            onClick={() => navigateTo('agente')}
+            onClick={handleNewChat}
           >
             ReviewIQ
           </button>
@@ -188,9 +250,9 @@ function App() {
             <button
               type="button"
               className="cgpt-icon-btn"
-              title="Ocultar barra lateral"
-              aria-label="Ocultar barra lateral"
-              onClick={() => setSidebarOpen(false)}
+              title="Ocultar panel de chats"
+              aria-label="Ocultar panel de chats"
+              onClick={() => setDrawerOpen(false)}
             >
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9">
                 <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -207,36 +269,18 @@ function App() {
           <span>Chat nuevo</span>
         </button>
 
-        <nav className="cgpt-nav-list" aria-label="Secciones">
-          {visibleNav.map((item) => {
-            const active = page === item.id
-            return (
-              <a
-                key={item.id}
-                href={`#/${item.id}`}
-                aria-current={active ? 'page' : undefined}
-                className={`cgpt-nav-item ${active ? 'is-active' : ''}`}
-              >
-                <Icon name={item.icon} />
-                <span>{item.name}</span>
-              </a>
-            )
-          })}
-        </nav>
-
         {searchOpen && (
           <div className="cgpt-search-wrap">
             <input
               type="text"
               className="cgpt-search-input"
-              placeholder="Buscar conversaciones…"
+              placeholder="Buscar chats…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
         )}
 
-        {/* Historial de chats estilo ChatGPT */}
         <div className="cgpt-threads-scroll">
           {filteredThreads.pinned.length > 0 && (
             <div className="cgpt-thread-group">
@@ -244,7 +288,7 @@ function App() {
               {filteredThreads.pinned.map((t) => (
                 <div
                   key={t.id}
-                  className={`cgpt-thread-row ${page === 'agente' && activeThreadId === t.id ? 'is-active' : ''}`}
+                  className={`cgpt-thread-row ${activeThreadId === t.id ? 'is-active' : ''}`}
                 >
                   <button
                     type="button"
@@ -287,12 +331,12 @@ function App() {
           <div className="cgpt-thread-group">
             <div className="cgpt-group-title">Recientes</div>
             {filteredThreads.recent.length === 0 ? (
-              <div className="cgpt-empty-note">Tus chats aparecerán aquí</div>
+              <div className="cgpt-empty-note">Sin conversaciones aún</div>
             ) : (
               filteredThreads.recent.map((t) => (
                 <div
                   key={t.id}
-                  className={`cgpt-thread-row ${page === 'agente' && activeThreadId === t.id ? 'is-active' : ''}`}
+                  className={`cgpt-thread-row ${activeThreadId === t.id ? 'is-active' : ''}`}
                 >
                   <button
                     type="button"
@@ -333,25 +377,11 @@ function App() {
           </div>
         </div>
 
-        {/* Pie de sidebar idéntico a ChatGPT */}
-        <div className="cgpt-sb-footer">
-          {user ? (
-            <div className="cgpt-user-card">
-              <div className="cgpt-user-avatar" aria-hidden="true">
-                {(user.nombre || 'U').slice(0, 2).toUpperCase()}
-              </div>
-              <div className="cgpt-user-info">
-                <strong>{user.nombre}</strong>
-                <span>{user.role === 'admin' ? 'Administrador' : 'Usuario'}</span>
-              </div>
-              <button type="button" className="cgpt-logout-mini" onClick={handleLogout}>
-                Salir
-              </button>
-            </div>
-          ) : (
+        {!user && (
+          <div className="cgpt-sb-footer">
             <div className="cgpt-guest-cta">
               <strong>Obtén respuestas personalizadas</strong>
-              <p>Inicia sesión para guardar reseñas, desbloquear herramientas y administrar el catálogo.</p>
+              <p>Inicia sesión para guardar reseñas y administrar el catálogo.</p>
               <button
                 type="button"
                 className="cgpt-guest-btn"
@@ -360,22 +390,22 @@ function App() {
                 Iniciar sesión
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
 
-      {/* Área derecha full-bleed 100% pantalla */}
+      {/* 3. LIENZO PRINCIPAL FULL-SCREEN */}
       <div className="cgpt-stage">
         <header className="cgpt-header">
           <div className="cgpt-header-left">
-            {!sidebarOpen && (
+            {page === 'agente' && !drawerOpen && (
               <>
                 <button
                   type="button"
                   className="cgpt-icon-btn"
-                  title="Mostrar barra lateral"
-                  aria-label="Mostrar barra lateral"
-                  onClick={() => setSidebarOpen(true)}
+                  title="Mostrar historial de chats"
+                  aria-label="Mostrar historial de chats"
+                  onClick={() => setDrawerOpen(true)}
                 >
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9">
                     <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -393,8 +423,12 @@ function App() {
                     <path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </button>
-                <span className="cgpt-header-brand">ReviewIQ</span>
               </>
+            )}
+            {page !== 'agente' && (
+              <span className="cgpt-header-brand">
+                {navigation.find((n) => n.id === page)?.name ?? 'ReviewIQ'}
+              </span>
             )}
           </div>
 
@@ -424,6 +458,9 @@ function App() {
                   {user.role === 'admin' ? 'Admin' : 'Usuario'}
                 </span>
                 <span className="cgpt-header-uname">{user.nombre}</span>
+                <button type="button" className="cgpt-logout-mini" onClick={handleLogout}>
+                  Salir
+                </button>
               </div>
             ) : (
               <div className="cgpt-auth-actions">

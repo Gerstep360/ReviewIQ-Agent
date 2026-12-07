@@ -809,3 +809,302 @@ textarea:not(.gpt-textarea):focus {
     padding: 16px 16px 36px;
   }
 }
+
+
+/* ==========================================================================
+   7. DUAL LEFT RAIL (PAGINAS) + CHAT-ONLY DRAWER + MENU + + BOTON AZUL ENVIAR
+   ========================================================================== */
+.cgpt-app-dual {
+  display: grid;
+  grid-template-columns: 56px 256px minmax(0, 1fr);
+  width: 100vw;
+  height: 100vh;
+  background: #141414;
+  color: #ececec;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  transition: grid-template-columns 0.2s ease;
+}
+
+.cgpt-app-dual.is-drawer-closed {
+  grid-template-columns: 56px 0px minmax(0, 1fr);
+}
+
+/* Far-left slim rail exclusively for page navigation */
+.cgpt-rail {
+  background: #080808;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 14px;
+  height: 100vh;
+  z-index: 20;
+}
+
+.cgpt-rail-top,
+.cgpt-rail-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.cgpt-rail-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #9b9b9b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.cgpt-rail-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cgpt-rail-btn:hover {
+  background: #1b1b1b;
+  color: #ffffff;
+}
+
+.cgpt-rail-btn.is-active {
+  background: #242424;
+  color: #ffffff;
+}
+
+.cgpt-rail-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.cgpt-rail-avatar.is-guest {
+  background: #2a2a2a;
+  color: #d4d4d4;
+}
+
+.cgpt-rail-avatar:hover {
+  transform: scale(1.06);
+}
+
+/* Second column: chats-only drawer */
+.cgpt-chat-drawer {
+  background: #0d0d0d;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 0;
+  padding: 12px 10px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.cgpt-app-dual.is-drawer-closed .cgpt-chat-drawer {
+  padding: 0;
+  border-right: none;
+}
+
+/* Circular blue ChatGPT send button (Screenshot 3) */
+.gpt-send-blue {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: #2d55a8;
+  color: rgba(255, 255, 255, 0.55);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: not-allowed;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.gpt-send-blue.is-ready {
+  background: #3574f2;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.gpt-send-blue.is-ready:hover {
+  background: #2563eb;
+  transform: scale(1.04);
+}
+
+.gpt-pill-plus.is-open {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+/* Rich + dropdown menu matching Screenshot 2 */
+.gpt-plus-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background: #1f1f1f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.gpt-plus-menu.is-below {
+  top: calc(100% + 10px);
+}
+
+.gpt-plus-menu.is-above {
+  bottom: calc(100% + 10px);
+}
+
+.gpt-plus-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 2px 2px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.gpt-plus-tabs button {
+  border: none;
+  background: transparent;
+  color: #9b9b9b;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.gpt-plus-tabs button:hover {
+  background: #2a2a2a;
+  color: #ffffff;
+}
+
+.gpt-plus-tabs button.is-active {
+  background: #303030;
+  color: #ffffff;
+}
+
+.gpt-plus-list {
+  max-height: 290px;
+  overflow-y: auto;
+  display: grid;
+  gap: 2px;
+}
+
+.gpt-plus-row {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #ececec;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.gpt-plus-row:hover,
+.gpt-plus-row.is-selected {
+  background: #2b2b2b;
+}
+
+.gpt-plus-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #292929;
+  color: #e5e5e5;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--mono);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.gpt-plus-badge.is-cmd {
+  color: #93c5fd;
+  border-color: rgba(147, 197, 253, 0.3);
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.gpt-plus-badge.is-tool {
+  color: #c4b5fd;
+  border-color: rgba(196, 181, 253, 0.3);
+  background: rgba(139, 92, 246, 0.14);
+}
+
+.gpt-plus-row-text {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.gpt-plus-row-text strong {
+  font-size: 13px;
+  font-weight: 550;
+  color: #f3f3f3;
+}
+
+.gpt-plus-row-text span {
+  font-size: 12.5px;
+  color: #9b9b9b;
+}
+
+.gpt-empty-hint-row {
+  display: flex;
+  justify-content: center;
+}
+
+.gpt-what-btn {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #212121;
+  color: #d4d4d4;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 7px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.gpt-what-btn:hover {
+  background: #2b2b2b;
+  color: #ffffff;
+}
+
+@media (max-width: 860px) {
+  .cgpt-app-dual {
+    grid-template-columns: 52px 0px minmax(0, 1fr);
+  }
+}
