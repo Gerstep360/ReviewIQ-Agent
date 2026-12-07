@@ -63,6 +63,13 @@ class Entidad(models.Model):
 class ComentarioCrudo(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     entidad = models.ForeignKey(Entidad, on_delete=models.CASCADE, related_name='comentarios')
+    identificador_externo_resena = models.CharField(
+        max_length=160,
+        blank=True,
+        null=True,
+        db_index=True,
+        help_text='Identificador único de la reseña en la plataforma origen (ej. reviewId de Play Store)',
+    )
     texto = models.TextField()
     estrellas_origen = models.IntegerField(help_text='Estrellas de 1 a 5 reportadas en la plataforma origen')
     fecha_publicacion = models.DateTimeField(blank=True, null=True)
@@ -71,6 +78,9 @@ class ComentarioCrudo(models.Model):
     class Meta:
         verbose_name = 'Comentario Crudo'
         verbose_name_plural = 'Comentarios Crudos'
+        indexes = [
+            models.Index(fields=['entidad', 'fecha_publicacion'], name='riq_review_entity_date'),
+        ]
 
     def __str__(self):
         return f'Reseña de {self.entidad.nombre} ({self.estrellas_origen}★)'
@@ -91,6 +101,13 @@ class DiagnosticoIQ(models.Model):
     estrellas_predichas = models.IntegerField(help_text='Estrellas inferidas por ReviewIQ (1 a 5)')
     probabilidad_mayor = models.FloatField(help_text='Confianza de la predicción (0.0 a 1.0)')
     sentimiento_global = models.CharField(max_length=20, choices=SENTIMIENTOS)
+
+    # Procedencia y trazabilidad analítica (campos aditivos opcionales)
+    model_id = models.CharField(max_length=128, null=True, blank=True, db_index=True)
+    dimension_version = models.CharField(max_length=64, null=True, blank=True)
+    probabilidades = models.JSONField(null=True, blank=True)
+    dimensiones_detectadas = models.JSONField(null=True, blank=True)
+    fecha_reanalisis = models.DateTimeField(null=True, blank=True)
 
     # Las 5 dimensiones del Semáforo (-1.0=Negativo, 0.0=No aplica, 1.0=Positivo)
     atencion_cliente_score = models.FloatField(default=0.0)

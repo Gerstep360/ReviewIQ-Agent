@@ -10,7 +10,7 @@ from rest_framework.views import APIView
 
 from backend.api.service import model_service
 from .models import Entidad, ComentarioCrudo, DiagnosticoIQ
-from .dimensions import calcular_semaforo_entidad, puntuar_dimensiones
+from .dimensions import DIMENSION_VERSION, calcular_semaforo_entidad, puntuar_dimensiones
 from .scraper import sincronizar_app_playstore
 from .serializers import (
     EntidadSerializer,
@@ -167,12 +167,16 @@ class EntityReviewsView(APIView):
         # 3. Detectar y puntuar dimensiones
         scores = puntuar_dimensiones(texto, estrellas_pred, probabilidades)
 
-        # 4. Guardar DiagnosticoIQ
+        # 4. Guardar DiagnosticoIQ con procedencia completa
         diagnostico = DiagnosticoIQ.objects.create(
             comentario=comentario,
             estrellas_predichas=estrellas_pred,
             probabilidad_mayor=confianza,
             sentimiento_global=scores['sentimiento_global'],
+            model_id=prediccion.get('model_id') or predictor.manifest.get('model_id'),
+            dimension_version=DIMENSION_VERSION,
+            probabilidades={str(k): round(float(v), 6) for k, v in probabilidades.items()},
+            dimensiones_detectadas=scores['dimensiones_detectadas'],
             atencion_cliente_score=scores['atencion_cliente_score'],
             envio_logistica_score=scores['envio_logistica_score'],
             calidad_producto_score=scores['calidad_producto_score'],

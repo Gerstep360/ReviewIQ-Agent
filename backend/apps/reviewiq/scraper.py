@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from google_play_scraper import Sort, app as get_app_info, reviews
 
 from backend.api.service import model_service
-from backend.apps.reviewiq.dimensions import calcular_semaforo_entidad, puntuar_dimensiones
+from backend.apps.reviewiq.dimensions import DIMENSION_VERSION, calcular_semaforo_entidad, puntuar_dimensiones
 from backend.apps.reviewiq.models import ComentarioCrudo, DiagnosticoIQ, Entidad
 
 logger = logging.getLogger('reviewiq.scraper')
@@ -97,10 +97,12 @@ def sincronizar_app_playstore(
         raise RuntimeError(f'Error al conectar con Google Play Store para {package_id}: {exc}')
 
     nuevos_comentarios = 0
+    existentes_comentarios = 0
     model_service.start()
     predictor = model_service.require_predictor()
+    active_model_id = predictor.manifest.get('model_id')
 
-    # 3. Procesar cada comentario y persistir en PostgreSQL
+    # 3. Procesar cada comentario y persistir con procedencia e idempotencia
     for item in raw_reviews:
         texto = (item.get('content') or '').strip()
         if not texto:
@@ -110,36 +112,53 @@ def sincronizar_app_playstore(
         if fecha_pub and fecha_pub.tzinfo is None:
             fecha_pub = fecha_pub.replace(tzinfo=timezone.utc)
 
-        # Evitar guardar el mismo comentario si ya se había descargado antes
-        comentario, creado = ComentarioCrudo.objects.get_or_create(
-            entidad=entidad,
-            texto=texto,
-            defaults={
-                'estrellas_origen': int(item.get('score', 3)),
-                'fecha_publicacion': fecha_pub,
-            }
-        )
+        ext_review_id = (item.get('reviewId') or '').strip()[:160] or None
 
-        if not creado and hasattr(comentario, 'diagnostico'):
-            # Si ya existía y ya tiene diagnóstico, no repetimos el cálculo
+        comentario = None
+        creado = False
+        if ext_review_id:
+            comentario = ComentarioCrudo.objects.filter(
+                entidad=entidad,
+                identificador_externo_resena=ext_review_id,
+            ).first()
+        if comentario is None:
+            comentario, creado = ComentarioCrudo.objects.get_or_create(
+                entidad=entidad,
+                texto=texto,
+                defaults={
+                    'identificador_externo_resena': ext_review_id,
+                    'estrellas_origen': int(item.get('score', 3)),
+                    'fecha_publicacion': fecha_pub,
+                },
+            )
+            if not creado and ext_review_id and not comentario.identificador_externo_resena:
+                comentario.identificador_externo_resena = ext_review_id
+                comentario.save(update_fields=['identificador_externo_resena'])
+
+        if not creado and hasattr(comentario, 'diagnostico') and comentario.diagnostico.model_id:
+            existentes_comentarios += 1
             continue
 
         # 4. Inferencia con ReviewIQ (Predice estrellas y probabilidades)
         prediccion = predictor.predict([texto])[0]
-        estrellas = prediccion['stars']
-        probabilidades = prediccion['probabilities']
+        estrellas = int(prediccion['stars'])
+        probabilidades = {str(k): round(float(v), 6) for k, v in prediccion['probabilities'].items()}
         confianza = float(probabilidades.get(str(estrellas), 0.5))
 
         # 5. Motor de dimensiones (Calcula el impacto en las 5 dimensiones)
         scores_dimensiones = puntuar_dimensiones(texto, estrellas, probabilidades)
 
-        # 6. Guardar el Diagnóstico en PostgreSQL
+        # 6. Guardar el Diagnóstico con procedencia completa
         DiagnosticoIQ.objects.update_or_create(
             comentario=comentario,
             defaults={
                 'estrellas_predichas': estrellas,
                 'probabilidad_mayor': confianza,
                 'sentimiento_global': scores_dimensiones['sentimiento_global'],
+                'model_id': prediccion.get('model_id') or active_model_id,
+                'dimension_version': DIMENSION_VERSION,
+                'probabilidades': probabilidades,
+                'dimensiones_detectadas': scores_dimensiones['dimensiones_detectadas'],
                 'atencion_cliente_score': scores_dimensiones['atencion_cliente_score'],
                 'envio_logistica_score': scores_dimensiones['envio_logistica_score'],
                 'calidad_producto_score': scores_dimensiones['calidad_producto_score'],
@@ -152,7 +171,7 @@ def sincronizar_app_playstore(
     # 7. Calcular el Semáforo actualizado de la entidad con todos sus diagnósticos
     todos_diagnosticos = DiagnosticoIQ.objects.filter(comentario__entidad=entidad)
     semaforo = calcular_semaforo_entidad(todos_diagnosticos)
-    
+
     total = todos_diagnosticos.count()
     if total > 0:
         promedio_estrellas = sum(d.estrellas_predichas for d in todos_diagnosticos) / total
@@ -162,7 +181,9 @@ def sincronizar_app_playstore(
     return {
         'entidad': entidad,
         'nuevos_comentarios': nuevos_comentarios,
+        'existentes_comentarios': existentes_comentarios,
         'total_procesadas': total,
+        'model_id': active_model_id,
         'calificacion_promedio': round(promedio_estrellas, 1),
         'semaforo': semaforo
     }

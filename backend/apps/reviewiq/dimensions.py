@@ -3,6 +3,15 @@
 import re
 from ml.nlp.normalize import normalize_text
 
+DIMENSION_VERSION = 'dimensions-v1'
+DIMENSION_KEYS = (
+    'atencion_cliente',
+    'envio_logistica',
+    'calidad_producto',
+    'precio_valor',
+    'ux_bugs',
+)
+
 # Diccionario léxico curado en español para el mercado boliviano / hispanohablante
 DIMENSION_KEYWORDS = {
     'atencion_cliente': [
