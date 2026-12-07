@@ -37,7 +37,7 @@ interface ReproducibleTestCase {
   title: string
   desc: string
   prompt: string
-  simulatePredictionFailure?: boolean
+  opensTutorial?: 'caso-5'
 }
 
 interface AgentPageProps {
@@ -98,11 +98,11 @@ const REPRODUCIBLE_TESTS: ReproducibleTestCase[] = [
     id: 'caso-5',
     badge: 'C5',
     color: '#ef4444',
-    title: 'Caso 5 · Fallo del servicio de predicción (HTTP 503)',
-    desc: 'Simula caída controlada del modelo ML → registra error y responde sin inventar estrellas',
+    title: 'Caso 5 · Fallo real del servicio de predicción (HTTP 503)',
+    desc: 'Guía paso a paso para provocar caída real del modelo ML y verificar el error',
     prompt:
       'Analiza esta reseña: "La aplicación se cierra sola cada vez que intento pagar mi factura."',
-    simulatePredictionFailure: true,
+    opensTutorial: 'caso-5',
   },
   {
     id: 'playstore',
@@ -358,6 +358,8 @@ export function AgentPage({
   const [liveDetail, setLiveDetail] = useState('')
   const [liveSteps, setLiveSteps] = useState<LiveStep[]>([])
   const [stepsExpanded, setStepsExpanded] = useState(false)
+  const [failureTutorialOpen, setFailureTutorialOpen] = useState(false)
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null)
   const [streamedText, setStreamedText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [agentHealth, setAgentHealth] = useState<AgentHealth | null>(null)
@@ -512,10 +514,13 @@ export function AgentPage({
     setPending(false)
   }
 
-  async function submitPrompt(
-    customPrompt?: string,
-    options?: { simulatePredictionFailure?: boolean },
-  ) {
+  function copyCommand(key: string, cmd: string) {
+    void navigator.clipboard?.writeText(cmd)
+    setCopiedCmd(key)
+    window.setTimeout(() => setCopiedCmd((prev) => (prev === key ? null : prev)), 1500)
+  }
+
+  async function submitPrompt(customPrompt?: string) {
     const text = (customPrompt ?? input).trim()
     if (!text || pending) return
 
@@ -593,13 +598,7 @@ export function AgentPage({
     }
 
     try {
-      const res = await runAgentStream(
-        text,
-        history,
-        handleStreamEvent,
-        controller.signal,
-        options,
-      )
+      const res = await runAgentStream(text, history, handleStreamEvent, controller.signal)
       const assistantMsg: ChatItem = {
         id: res.run_id || `a-${Date.now()}`,
         role: 'assistant',
@@ -837,12 +836,14 @@ export function AgentPage({
                     role="menuitem"
                     className="gpt-plus-row"
                     disabled={pending}
-                    onClick={() =>
-                      void submitPrompt(
-                        tc.prompt,
-                        tc.simulatePredictionFailure ? { simulatePredictionFailure: true } : undefined,
-                      )
-                    }
+                    onClick={() => {
+                      if (tc.opensTutorial === 'caso-5') {
+                        setPlusMenuOpen(false)
+                        setFailureTutorialOpen(true)
+                        return
+                      }
+                      void submitPrompt(tc.prompt)
+                    }}
                   >
                     <span
                       className="gpt-plus-badge"
@@ -1430,6 +1431,117 @@ export function AgentPage({
             </p>
           </div>
         </section>
+      )}
+
+      {failureTutorialOpen && (
+        <div
+          className="gpt-auth-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="caso5-tutorial-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setFailureTutorialOpen(false)
+          }}
+        >
+          <div className="gpt-tutorial-card">
+            <button
+              type="button"
+              className="gpt-auth-close"
+              onClick={() => setFailureTutorialOpen(false)}
+              aria-label="Cerrar guía"
+            >
+              ✕
+            </button>
+
+            <div className="gpt-tutorial-header">
+              <span className="gpt-tutorial-pill">Caso 5 · Prueba real sin simulación</span>
+              <h2 id="caso5-tutorial-title">Reproducir fallo real del servicio de predicción</h2>
+              <p>
+                Para comprobar que el agente captura una caída auténtica del clasificador ML (sin mensajes
+                hardcodeados), retira temporalmente el artefacto del modelo antes de enviar la reseña:
+              </p>
+            </div>
+
+            <ol className="gpt-tutorial-steps">
+              <li>
+                <div className="gpt-tutorial-step-head">
+                  <strong>1. Oculta temporalmente el artefacto del modelo ML</strong>
+                  <span>Ejecuta esto en PowerShell dentro de <code>ReviewIQ/</code>:</span>
+                </div>
+                <div className="gpt-tutorial-code">
+                  <code>Rename-Item .\ml\artifacts\full\pipeline.joblib pipeline.joblib.bak</code>
+                  <button
+                    type="button"
+                    className="gpt-copy-btn"
+                    onClick={() =>
+                      copyCommand(
+                        'hide',
+                        'Rename-Item .\\ml\\artifacts\\full\\pipeline.joblib pipeline.joblib.bak',
+                      )
+                    }
+                  >
+                    {copiedCmd === 'hide' ? 'Copiado' : 'Copiar'}
+                  </button>
+                </div>
+              </li>
+
+              <li>
+                <div className="gpt-tutorial-step-head">
+                  <strong>2. Reinicia el servidor backend y envía la reseña</strong>
+                  <span>
+                    Reinicia <code>run.bat</code> (Django intentará cargar el modelo al arrancar y fallará
+                    realmente con <code>model_unavailable</code>). Luego presiona{' '}
+                    <strong>Probar reseña real ahora</strong>: el agente devolverá <code>HTTP 503</code> y{' '}
+                    <code>prediction_error</code> sin inventar estrellas.
+                  </span>
+                </div>
+              </li>
+
+              <li>
+                <div className="gpt-tutorial-step-head">
+                  <strong>3. Restaura el modelo al terminar la verificación</strong>
+                  <span>Devuelve el archivo original y vuelve a reiniciar <code>run.bat</code>:</span>
+                </div>
+                <div className="gpt-tutorial-code">
+                  <code>Rename-Item .\ml\artifacts\full\pipeline.joblib.bak pipeline.joblib</code>
+                  <button
+                    type="button"
+                    className="gpt-copy-btn"
+                    onClick={() =>
+                      copyCommand(
+                        'restore',
+                        'Rename-Item .\\ml\\artifacts\\full\\pipeline.joblib.bak pipeline.joblib',
+                      )
+                    }
+                  >
+                    {copiedCmd === 'restore' ? 'Copiado' : 'Copiar'}
+                  </button>
+                </div>
+              </li>
+            </ol>
+
+            <div className="gpt-tutorial-actions">
+              <button
+                type="button"
+                className="gpt-tutorial-secondary"
+                onClick={() => setFailureTutorialOpen(false)}
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                className="gpt-tutorial-primary"
+                onClick={() => {
+                  const caso5 = REPRODUCIBLE_TESTS.find((t) => t.id === 'caso-5')
+                  setFailureTutorialOpen(false)
+                  if (caso5) void submitPrompt(caso5.prompt)
+                }}
+              >
+                Probar reseña real ahora
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

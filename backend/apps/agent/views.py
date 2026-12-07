@@ -1,6 +1,5 @@
 """Vistas REST para ejecutar ReviewIQ-Agent, consultar su estado y auditar logs."""
 
-from contextlib import contextmanager
 import json
 
 from django.conf import settings
@@ -10,7 +9,6 @@ from rest_framework import status as http_status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from backend.api.exceptions import ModelUnavailable
 from backend.api.serializers import ErrorSerializer
 from backend.api.service import model_service
 from backend.apps.agent.audit_service import query_agent_logs
@@ -21,27 +19,6 @@ from backend.apps.agent.serializers import (
     AgentRunRequestSerializer,
     AgentRunResponseSerializer,
 )
-
-
-class _SimulatedDownPredictorService:
-    """Simula caída controlada del servicio predictivo para reproducir el Caso 5 desde la web."""
-
-    @contextmanager
-    def inference(self):
-        raise ModelUnavailable(
-            'Simulación de fallo (Caso 5): el modelo predictivo no está disponible o el paquete falló al cargarse.'
-        )
-        yield  # pragma: no cover
-
-    def metrics(self):
-        raise ModelUnavailable('Simulación de fallo (Caso 5): métricas no disponibles.')
-
-
-def _build_agent(simulate_prediction_failure: bool = False) -> ReviewIQAgent:
-    allow_sim = getattr(settings, 'ALLOW_AGENT_FAILURE_SIMULATION', getattr(settings, 'DEBUG', False))
-    if simulate_prediction_failure and allow_sim:
-        return ReviewIQAgent(prediction_service=_SimulatedDownPredictorService())
-    return ReviewIQAgent()
 
 
 class AgentRunView(APIView):
@@ -76,9 +53,7 @@ class AgentRunView(APIView):
         serializer = AgentRunRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        agent = _build_agent(
-            simulate_prediction_failure=bool(serializer.validated_data.get('simulate_prediction_failure', False))
-        )
+        agent = ReviewIQAgent()
         result = agent.run(
             message=serializer.validated_data['message'],
             history=serializer.validated_data.get('history', []),
@@ -105,9 +80,7 @@ class AgentRunStreamView(APIView):
 
         message = serializer.validated_data['message']
         history = serializer.validated_data.get('history', [])
-        agent = _build_agent(
-            simulate_prediction_failure=bool(serializer.validated_data.get('simulate_prediction_failure', False))
-        )
+        agent = ReviewIQAgent()
 
         def event_stream():
             for event in agent.run_stream(message=message, history=history):

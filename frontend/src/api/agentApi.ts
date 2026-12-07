@@ -56,24 +56,15 @@ export type AgentStreamEvent =
   | { type: 'delta'; text: string }
   | { type: 'done'; response: AgentRunResponse }
 
-export interface RunAgentOptions {
-  simulatePredictionFailure?: boolean
-}
-
 export function runAgent(
   message: string,
   history: AgentHistoryTurn[] = [],
-  options?: RunAgentOptions,
 ): Promise<AgentRunResponse> {
-  const payload: Record<string, unknown> = { message, history }
-  if (options?.simulatePredictionFailure) {
-    payload.simulate_prediction_failure = true
-  }
   return fetchJson<AgentRunResponse>(
     '/agent/run/',
     {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ message, history }),
     },
     true,
   )
@@ -84,12 +75,7 @@ export async function runAgentStream(
   history: AgentHistoryTurn[],
   onEvent: (event: AgentStreamEvent) => void,
   signal?: AbortSignal,
-  options?: RunAgentOptions,
 ): Promise<AgentRunResponse> {
-  const payload: Record<string, unknown> = { message, history }
-  if (options?.simulatePredictionFailure) {
-    payload.simulate_prediction_failure = true
-  }
   try {
     const response = await fetch(`${base}/agent/run/stream/`, {
       method: 'POST',
@@ -97,14 +83,14 @@ export async function runAgentStream(
         Accept: 'text/event-stream, application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ message, history }),
       signal,
     })
 
     const ctype = response.headers.get('content-type') || ''
     if (!response.ok || !ctype.includes('text/event-stream') || !response.body) {
       // Fallback transparente (ej. mocks de pruebas o respuesta JSON directa)
-      return await runAgent(message, history, options)
+      return await runAgent(message, history)
     }
 
     const reader = response.body.getReader()
@@ -150,7 +136,7 @@ export async function runAgentStream(
     if (error instanceof ApiError) {
       throw error
     }
-    return await runAgent(message, history, options)
+    return await runAgent(message, history)
   }
 }
 
