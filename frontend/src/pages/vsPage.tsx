@@ -58,9 +58,9 @@ export function VersusPage() {
   const ent2 = entidades.find((e) => e.id === e2Id)
 
   const getColorHex = (color: string) => {
-    if (color === 'verde') return 'var(--accent)'
-    if (color === 'amarillo') return 'var(--gold)'
-    return 'var(--error)'
+    if (color === 'verde') return '#34d399'
+    if (color === 'amarillo') return '#fbbf24'
+    return '#f87171'
   }
 
   return (
@@ -70,12 +70,13 @@ export function VersusPage() {
         <span
           style={{
             fontSize: '11px',
-            fontWeight: 700,
+            fontWeight: 600,
             letterSpacing: '0.8px',
-            color: 'var(--accent)',
-            background: 'var(--accent-soft)',
+            color: '#d4d4d4',
+            background: '#262626',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
             padding: '4px 10px',
-            borderRadius: '4px',
+            borderRadius: '999px',
           }}
         >
           ANÁLISIS COMPARATIVO
@@ -262,11 +263,12 @@ export function VersusPage() {
                   <span
                     style={{
                       fontSize: '11px',
-                      fontWeight: 700,
-                      padding: '3px 10px',
-                      borderRadius: '4px',
-                      background: item.ganador === 'Empate' ? '#2a2a2a' : 'rgba(255, 255, 255, 0.1)',
-                      color: item.ganador === 'Empate' ? 'var(--muted)' : 'var(--accent)',
+                      fontWeight: 600,
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      background: item.ganador === 'Empate' ? '#2a2a2a' : 'rgba(52, 211, 153, 0.15)',
+                      color: item.ganador === 'Empate' ? '#a3a3a3' : '#6ee7b7',
+                      border: item.ganador === 'Empate' ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(52, 211, 153, 0.32)',
                     }}
                   >
                     {item.ganador === 'Empate' ? 'EMPATE TÉCNICO' : `VENTAJA: ${item.ganador.toUpperCase()}`}

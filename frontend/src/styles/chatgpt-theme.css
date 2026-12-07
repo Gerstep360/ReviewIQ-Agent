@@ -1293,3 +1293,170 @@ textarea:not(.gpt-textarea):focus {
   background: #ffffff;
   display: inline-block;
 }
+
+
+/* ==========================================================================
+   9. WELCOME PAGE — ESTETICA PURA CHATGPT (MONOCROMO + 4 CARDS TIPO PRECIOS)
+   ========================================================================== */
+.cgpt-welcome {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 28px 64px;
+  display: grid;
+  gap: 44px;
+}
+
+.cgpt-welcome-hero {
+  text-align: center;
+  max-width: 700px;
+  margin: 0 auto;
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+}
+
+.cgpt-welcome-kicker {
+  font-size: 13px;
+  font-weight: 500;
+  color: #a3a3a3;
+}
+
+.cgpt-welcome-hero h1 {
+  margin: 0;
+  font-size: clamp(32px, 4vw, 46px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  color: #ffffff;
+}
+
+.cgpt-welcome-sub {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #a3a3a3;
+}
+
+.cgpt-welcome-actions {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.cgpt-btn-lg {
+  padding: 10px 22px !important;
+  font-size: 14px !important;
+}
+
+.cgpt-welcome-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cgpt-plan-card {
+  background: #1d1d1d;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 18px;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.cgpt-plan-card:hover {
+  background: #222222;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.cgpt-plan-head {
+  display: grid;
+  gap: 4px;
+}
+
+.cgpt-plan-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.cgpt-plan-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #9b9b9b;
+}
+
+.cgpt-plan-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.cgpt-plan-metric strong {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.cgpt-plan-metric span {
+  font-size: 12px;
+  color: #8e8e8e;
+}
+
+.cgpt-plan-cta {
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: none;
+  background: #ffffff;
+  color: #0d0d0d;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.cgpt-plan-cta:hover {
+  background: #e2e2e2;
+}
+
+.cgpt-plan-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #cfcfcf;
+}
+
+.cgpt-plan-features li {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.cgpt-check {
+  color: #a3a3a3;
+  font-weight: 700;
+}
+
+@media (max-width: 1040px) {
+  .cgpt-welcome-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .cgpt-welcome-grid {
+    grid-template-columns: 1fr;
+  }
+}

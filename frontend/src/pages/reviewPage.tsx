@@ -140,12 +140,13 @@ export function ReputationPage({ user, onAuthSuccess }: ReputationPageProps) {
         <span
           style={{
             fontSize: '11px',
-            fontWeight: 700,
+            fontWeight: 600,
             letterSpacing: '0.8px',
-            color: 'var(--accent)',
-            background: 'var(--accent-soft)',
+            color: '#d4d4d4',
+            background: '#262626',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
             padding: '4px 10px',
-            borderRadius: '4px',
+            borderRadius: '999px',
           }}
         >
           DECISIONES INTELIGENTES
@@ -197,9 +198,9 @@ export function ReputationPage({ user, onAuthSuccess }: ReputationPageProps) {
             onClick={() => setModalSyncOpen(true)}
             style={{
               padding: '9px 18px',
-              borderRadius: '6px',
-              background: 'var(--accent)',
-              color: '#ffffff',
+              borderRadius: '999px',
+              background: '#ffffff',
+              color: '#0d0d0d',
               border: 'none',
               fontWeight: 600,
               fontSize: '13px',
@@ -230,12 +231,12 @@ export function ReputationPage({ user, onAuthSuccess }: ReputationPageProps) {
               onClick={() => setCategoriaFiltro(cat.id)}
               style={{
                 fontSize: '12px',
-                padding: '5px 12px',
-                borderRadius: '16px',
-                border: categoriaFiltro === cat.id ? '1.5px solid var(--accent)' : '1px solid var(--line)',
-                background: categoriaFiltro === cat.id ? 'var(--accent-soft)' : 'var(--canvas)',
-                color: categoriaFiltro === cat.id ? 'var(--accent)' : 'var(--ink)',
-                fontWeight: categoriaFiltro === cat.id ? 700 : 500,
+                padding: '6px 13px',
+                borderRadius: '999px',
+                border: categoriaFiltro === cat.id ? '1px solid #ffffff' : '1px solid rgba(255, 255, 255, 0.12)',
+                background: categoriaFiltro === cat.id ? '#ffffff' : '#242424',
+                color: categoriaFiltro === cat.id ? '#0d0d0d' : '#d4d4d4',
+                fontWeight: categoriaFiltro === cat.id ? 600 : 500,
                 cursor: 'pointer',
               }}
             >
@@ -272,8 +273,8 @@ export function ReputationPage({ user, onAuthSuccess }: ReputationPageProps) {
                     key={ent.id}
                     onClick={() => seleccionarEntidad(ent)}
                     style={{
-                      background: isSelected ? 'var(--accent-soft)' : 'var(--surface)',
-                      border: isSelected ? '2px solid var(--accent)' : '1px solid var(--line)',
+                      background: isSelected ? '#282828' : 'var(--surface)',
+                      border: isSelected ? '1.5px solid rgba(255, 255, 255, 0.42)' : '1px solid var(--line)',
                       borderRadius: '10px',
                       padding: '16px',
                       cursor: 'pointer',
@@ -401,9 +402,9 @@ export function ReputationPage({ user, onAuthSuccess }: ReputationPageProps) {
                     onClick={handleAbrirReview}
                     style={{
                       padding: '8px 16px',
-                      borderRadius: '6px',
-                      background: 'var(--accent)',
-                      color: '#ffffff',
+                      borderRadius: '999px',
+                      background: '#ffffff',
+                      color: '#0d0d0d',
                       border: 'none',
                       fontSize: '13px',
                       fontWeight: 600,
@@ -465,10 +466,10 @@ export function ReputationPage({ user, onAuthSuccess }: ReputationPageProps) {
                         padding: '4px 10px',
                         fontSize: '11px',
                         fontWeight: 600,
-                        borderRadius: '4px',
-                        border: '1px solid var(--line)',
-                        background: filtroEstrellas === undefined ? 'var(--accent)' : 'var(--canvas)',
-                        color: filtroEstrellas === undefined ? '#ffffff' : 'var(--ink)',
+                        borderRadius: '999px',
+                        border: filtroEstrellas === undefined ? '1px solid #ffffff' : '1px solid var(--line)',
+                        background: filtroEstrellas === undefined ? '#ffffff' : '#242424',
+                        color: filtroEstrellas === undefined ? '#0d0d0d' : '#d4d4d4',
                         cursor: 'pointer',
                       }}
                     >
@@ -483,10 +484,10 @@ export function ReputationPage({ user, onAuthSuccess }: ReputationPageProps) {
                           padding: '4px 8px',
                           fontSize: '11px',
                           fontWeight: 600,
-                          borderRadius: '4px',
-                          border: '1px solid var(--line)',
-                          background: filtroEstrellas === val ? 'var(--accent)' : 'var(--canvas)',
-                          color: filtroEstrellas === val ? '#ffffff' : 'var(--ink)',
+                          borderRadius: '999px',
+                          border: filtroEstrellas === val ? '1px solid #ffffff' : '1px solid var(--line)',
+                          background: filtroEstrellas === val ? '#ffffff' : '#242424',
+                          color: filtroEstrellas === val ? '#0d0d0d' : '#d4d4d4',
                           cursor: 'pointer',
                         }}
                       >
@@ -525,10 +526,10 @@ export function ReputationPage({ user, onAuthSuccess }: ReputationPageProps) {
                                 textTransform: 'uppercase',
                                 color:
                                   r.diagnostico.sentimiento_global === 'positivo'
-                                    ? 'var(--accent)'
+                                    ? '#34d399'
                                     : r.diagnostico.sentimiento_global === 'negativo'
-                                    ? 'var(--error)'
-                                    : 'var(--gold)',
+                                    ? '#f87171'
+                                    : '#fbbf24',
                               }}
                             >
                               Sentimiento {r.diagnostico.sentimiento_global}

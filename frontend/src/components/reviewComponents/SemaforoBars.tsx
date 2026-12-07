@@ -18,23 +18,23 @@ export function SemaforoBars({ semaforo }: SemaforoBarsProps) {
       case 'verde':
         return {
           label: 'ÓPTIMO',
-          textColor: 'var(--accent)',
-          bgColor: 'var(--accent-soft)',
-          barColor: 'var(--accent)',
+          textColor: '#6ee7b7',
+          bgColor: 'rgba(16, 185, 129, 0.16)',
+          barColor: '#10b981',
         }
       case 'amarillo':
         return {
           label: 'ATENCIÓN',
-          textColor: 'var(--gold)',
-          bgColor: '#fef7ea',
-          barColor: 'var(--gold)',
+          textColor: '#fcd34d',
+          bgColor: 'rgba(245, 158, 11, 0.16)',
+          barColor: '#f59e0b',
         }
       case 'rojo':
         return {
           label: 'CRÍTICO',
-          textColor: 'var(--error)',
-          bgColor: '#fdf0ef',
-          barColor: 'var(--error)',
+          textColor: '#fca5a5',
+          bgColor: 'rgba(239, 68, 68, 0.16)',
+          barColor: '#ef4444',
         }
     }
   }
@@ -133,7 +133,7 @@ export function SemaforoBars({ semaforo }: SemaforoBarsProps) {
               style={{
                 height: '8px',
                 width: '100%',
-                background: '#e9ece5',
+                background: '#2c2c2c',
                 borderRadius: '4px',
                 overflow: 'hidden',
               }}

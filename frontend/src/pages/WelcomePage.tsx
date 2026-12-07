@@ -1,8 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { getAgentHealth } from '../api/agentApi'
-import { ORB_PRESETS, ProceduralOrb } from '../components/ProceduralOrb'
 import { percent } from '../lib/format'
-import type { AgentHealth } from '../types/agent'
 import type { UserSession } from '../types/reviewHome'
 import type { Metrics } from '../types/reviewiq'
 
@@ -13,254 +9,133 @@ interface WelcomePageProps {
   onOpenAuth: (registerMode?: boolean) => void
 }
 
-function makeStars(count: number, seedInit = 12345) {
-  let seed = seedInit
-  const rand = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296)
-  return Array.from({ length: count }, (_, idx) => ({
-    id: idx,
-    left: `${(rand() * 100).toFixed(2)}%`,
-    top: `${(rand() * 100).toFixed(2)}%`,
-    size: `${(0.5 + rand() * 1.4).toFixed(2)}px`,
-    opacity: Number((0.1 + rand() * 0.53).toFixed(2)),
-    duration: `${(3 + rand() * 7).toFixed(2)}s`,
-    delay: `${(-rand() * 10).toFixed(2)}s`,
-  }))
-}
-
 export function WelcomePage({
   metrics,
   user,
   onNavigate,
   onOpenAuth,
 }: WelcomePageProps) {
-  const [agentHealth, setAgentHealth] = useState<AgentHealth | null>(null)
-  const [mode, setMode] = useState(0)
-  const [autoMorph, setAutoMorph] = useState(true)
-  const [renderLabel, setRenderLabel] = useState('Live procedural render')
-  const [mouseTarget, setMouseTarget] = useState({ x: 0, y: 0 })
-  const heroRef = useRef<HTMLElement | null>(null)
+  const accuracyLabel = metrics ? percent(metrics.metrics.accuracy) : '54.4 %'
+  const macroF1Label = metrics ? metrics.metrics.macro_f1.toFixed(4) : '0.5449'
+  const maeLabel = metrics ? metrics.metrics.mae_stars.toFixed(4) : '0.5456'
 
-  const innerStars = useMemo(() => makeStars(95, 12345), [])
-
-  useEffect(() => {
-    void getAgentHealth()
-      .then(setAgentHealth)
-      .catch(() => setAgentHealth(null))
-  }, [])
-
-  // Sincroniza variables CSS --accent y --glow según el material activo (como en liquid-brokers.html)
-  useEffect(() => {
-    const preset = ORB_PRESETS[mode] ?? ORB_PRESETS[0]
-    document.documentElement.style.setProperty('--orb-accent', preset.accent)
-    document.documentElement.style.setProperty('--glow', preset.glow)
-  }, [mode])
-
-  useEffect(() => {
-    if (!autoMorph) return
-    const timer = window.setInterval(() => {
-      setMode((prev) => (prev + 1) % ORB_PRESETS.length)
-    }, 8000)
-    return () => clearInterval(timer)
-  }, [autoMorph])
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    const el = heroRef.current
-    if (!el) return
-    const r = el.getBoundingClientRect()
-    const tx = ((e.clientX - r.left) / r.width) * 2 - 1
-    const ty = ((e.clientY - r.top) / r.height) * 2 - 1
-    el.style.setProperty('--mx', `${(tx + 1) * 50}%`)
-    el.style.setProperty('--my', `${(ty + 1) * 50}%`)
-    setMouseTarget({ x: tx, y: ty })
-  }
-
-  const handlePointerLeave = () => {
-    setMouseTarget({ x: 0, y: 0 })
-  }
-
-  const accuracyLabel = metrics ? percent(metrics.metrics.accuracy) : '51.5%'
-  const macroF1Label = metrics ? metrics.metrics.macro_f1.toFixed(4) : '0.5131'
-  const preset = ORB_PRESETS[mode] ?? ORB_PRESETS[0]
+  const cards = [
+    {
+      title: 'Agente IA',
+      subtitle: 'Diagnóstico agéntico en lenguaje natural',
+      metric: '9 CUs',
+      unit: 'CU-21..CU-29',
+      cta: 'Abrir Agente IA',
+      action: () => onNavigate('agente'),
+      features: [
+        'Patrón 7 Router + Patrón 1 Tool Use + Patrón 4 Prompt Chaining',
+        'Streaming en tiempo real con trazas auditables',
+        'Pruebas reproducibles y atajos / y @ integrados',
+        'Respuestas públicas sugeridas para Google Play',
+      ],
+    },
+    {
+      title: 'Clasificador ML',
+      subtitle: 'Modelo clásico OrdinalLogisticRegression',
+      metric: macroF1Label,
+      unit: 'Macro-F1 test',
+      cta: 'Probar diagnóstico',
+      action: () => onNavigate('agente'),
+      features: [
+        `Accuracy ${accuracyLabel} en 5 clases (1–5★)`,
+        `Error medio absoluto (MAE): ${maeLabel}★`,
+        'TF-IDF híbrido Word (1,3) + Char_wb (3,5)',
+        'Inferencia local reproducible sin LLMs en predicción',
+      ],
+    },
+    {
+      title: 'Reputación 5D',
+      subtitle: 'Catálogo y sincronización de Google Play',
+      metric: '5 Dim.',
+      unit: 'Semáforo real',
+      cta: 'Explorar Reputación',
+      action: () => onNavigate('reputacion'),
+      features: [
+        'Importación en vivo de apps y juegos de Google Play',
+        'Atención, Envío, Calidad, Precio y Estabilidad UX',
+        'Filtro por categoría y calificación predicha',
+        'Reseñas con procedencia y versión de modelo',
+      ],
+    },
+    {
+      title: 'Inteligencia',
+      subtitle: 'Benchmarking, clusters y evolución',
+      metric: '2–4',
+      unit: 'Competidores',
+      cta: 'Abrir Versus',
+      action: () => onNavigate('versus'),
+      features: [
+        'Comparativa competitiva sobre cohorte homogénea',
+        'Detección de quejas recurrentes con TF-IDF',
+        'Planes de mejora priorizados con playbook SEC-*',
+        'Evolución semanal y mensual sin interpolación',
+      ],
+    },
+  ]
 
   return (
-    <div className="lb-welcome-wrap">
-      <section
-        ref={heroRef}
-        className={`lb-hero ${!autoMorph ? 'paused-auto' : ''}`}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-        aria-label="Bienvenida a ReviewIQ-Agent"
-      >
-        {/* Estrellas internas */}
-        <div className="stars" aria-hidden="true">
-          {innerStars.map((s) => (
-            <i
-              key={s.id}
-              className="star"
-              style={
-                {
-                  left: s.left,
-                  top: s.top,
-                  '--s': s.size,
-                  '--o': s.opacity,
-                  '--d': s.duration,
-                  '--delay': s.delay,
-                } as React.CSSProperties
-              }
-            />
-          ))}
-        </div>
+    <div className="cgpt-welcome">
+      <section className="cgpt-welcome-hero" aria-label="Bienvenida a ReviewIQ">
+        <span className="cgpt-welcome-kicker">ReviewIQ</span>
+        <h1>Inteligencia de reseñas para Google Play</h1>
+        <p className="cgpt-welcome-sub">
+          Clasificación real de 1 a 5 estrellas, sincronización en vivo con Google Play Store,
+          detección de problemas recurrentes y diagnóstico agéntico verificable.
+        </p>
 
-        {/* Copy central */}
-        <div className="lb-copy">
-          <div className="lb-eyebrow">
-            <span className="lb-dot" />
-            <span>
-              {agentHealth?.status === 'ok'
-                ? 'Agente IA Operativo · Google Play & ML'
-                : 'Una nueva dimensión de análisis comercial'}
-            </span>
-          </div>
-
-          <h1>
-            Eleva tu Análisis
-            <br />
-            de Reseñas con IA
-          </h1>
-
-          <p>
-            Clasificación real de 1 a 5 estrellas, búsqueda en Google Play en tiempo real y
-            diagnóstico agéntico verificable.
-          </p>
-
-          <div className="lb-cta-row">
-            <button
-              type="button"
-              className="lb-cta"
-              onClick={() => onNavigate('agente')}
-            >
-              <span>Abrir Agente IA</span>
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M5 12h13m-5-5 5 5-5 5"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-
-            {!user && (
-              <button
-                type="button"
-                className="lb-cta-secondary"
-                onClick={() => onOpenAuth(true)}
-              >
-                Sign up
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Esfera WebGL2 Raymarched exacta de liquid-brokers.html */}
-        <ProceduralOrb
-          variant="hero"
-          mode={mode}
-          mouseTarget={mouseTarget}
-          onRenderModeChange={setRenderLabel}
-        />
-
-        {/* Tarjetas flotantes glass */}
-        <button
-          type="button"
-          className="lb-float left"
-          onClick={() => onNavigate('reputacion')}
-        >
-          <div className="lb-float-top">
-            <span>Catálogo &amp; Play Store</span>
-            <span className="lb-circle" aria-hidden="true">
-              ↗
-            </span>
-          </div>
-          <div className="lb-metric">
-            Análisis por
-            <br />
-            categorías.
-          </div>
-          <div className="lb-sub">
-            <span>{accuracyLabel} ACC</span>
-            <span>01</span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          className="lb-float right"
-          onClick={() => onNavigate('agente')}
-        >
-          <div className="lb-float-top">
-            <span>Motor Agéntico</span>
-            <span className="lb-circle" aria-hidden="true">
-              ↗
-            </span>
-          </div>
-          <div className="lb-metric big">
-            {macroF1Label}
-          </div>
-          <div className="lb-track" aria-hidden="true">
-            <i />
-          </div>
-          <div className="lb-sub">
-            <span>Macro-F1 Real</span>
-            <span>↗</span>
-          </div>
-        </button>
-
-        <div className="lb-bottom-fade" aria-hidden="true" />
-        <div className="lb-index">
-          <b>{String(mode + 1).padStart(2, '0')}</b>
-          <i />
-          <span>{preset.name}</span>
-        </div>
-        <div className="lb-tag">
-          <span className="lb-dot" style={{ display: 'inline-block', marginRight: '6px' }} />
-          <span>{renderLabel}</span>
+        <div className="cgpt-welcome-actions">
+          <button
+            type="button"
+            className="cgpt-btn-white cgpt-btn-lg"
+            onClick={() => onNavigate('agente')}
+          >
+            Abrir Agente IA →
+          </button>
+          <button
+            type="button"
+            className="cgpt-btn-outline cgpt-btn-lg"
+            onClick={() => (user ? onNavigate('reputacion') : onOpenAuth(false))}
+          >
+            {user ? 'Ver catálogo de apps' : 'Iniciar sesión'}
+          </button>
         </div>
       </section>
 
-      {/* Barra inferior de materiales exacta de liquid-brokers.html */}
-      <footer className="lb-controls">
-        <div className="lb-control-label">Explorar materiales</div>
-        <div className="lb-modes" role="group" aria-label="Material de la esfera">
-          {ORB_PRESETS.map((p, idx) => (
-            <button
-              key={p.name}
-              type="button"
-              className="lb-mode"
-              aria-pressed={mode === idx}
-              onClick={() => {
-                setAutoMorph(false)
-                setMode(idx)
-              }}
-            >
-              <i className="lb-swatch" style={{ '--sw': p.swatch } as React.CSSProperties} />
-              {p.name.split(' ').pop()}
+      <section className="cgpt-welcome-grid" aria-label="Capacidades de ReviewIQ">
+        {cards.map((card) => (
+          <article key={card.title} className="cgpt-plan-card">
+            <div className="cgpt-plan-head">
+              <h2>{card.title}</h2>
+              <p>{card.subtitle}</p>
+            </div>
+
+            <div className="cgpt-plan-metric">
+              <strong>{card.metric}</strong>
+              <span>{card.unit}</span>
+            </div>
+
+            <button type="button" className="cgpt-plan-cta" onClick={card.action}>
+              {card.cta} →
             </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="lb-play"
-          aria-pressed={autoMorph}
-          onClick={() => setAutoMorph((v) => !v)}
-        >
-          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-            <path d={autoMorph ? 'M4 3h3v10H4zm5 0h3v10H9z' : 'M5 3l8 5-8 5z'} />
-          </svg>
-          <span>{autoMorph ? 'Auto morph' : 'Manual mode'}</span>
-        </button>
-      </footer>
+
+            <ul className="cgpt-plan-features">
+              {card.features.map((feat) => (
+                <li key={feat}>
+                  <span className="cgpt-check" aria-hidden="true">
+                    ✓
+                  </span>
+                  <span>{feat}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
+        ))}
+      </section>
     </div>
   )
 }

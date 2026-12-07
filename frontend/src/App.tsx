@@ -184,22 +184,6 @@ function App() {
         </div>
 
         <div className="cgpt-rail-bottom">
-          <button
-            type="button"
-            className="cgpt-rail-btn"
-            title={online ? 'API Activa (clic para refrescar)' : 'Reconectar API'}
-            aria-label="Comprobar API"
-            onClick={() => {
-              void health.reload()
-              void metrics.reload()
-            }}
-          >
-            <span
-              className={`connection-indicator ${health.pending ? 'checking' : online ? 'connected' : 'disconnected'}`}
-              aria-hidden="true"
-            />
-          </button>
-
           {user ? (
             <button
               type="button"
@@ -396,6 +380,10 @@ function App() {
 
       {/* 3. LIENZO PRINCIPAL FULL-SCREEN */}
       <div className="cgpt-stage">
+        <span className="sr-only" role="status">
+          {online ? 'API Activa' : health.pending ? 'Conectando' : 'Sin conexión'}
+        </span>
+
         {page !== 'agente' && (
           <header className="cgpt-header">
             <div className="cgpt-header-left">
@@ -405,36 +393,7 @@ function App() {
             </div>
 
             <div className="cgpt-header-right">
-              <button
-                type="button"
-                className="cgpt-api-pill"
-                disabled={health.pending}
-                onClick={() => {
-                  void health.reload()
-                  void metrics.reload()
-                }}
-                title="Comprobar estado de la API"
-              >
-                <span
-                  className={`connection-indicator ${health.pending ? 'checking' : online ? 'connected' : 'disconnected'}`}
-                  aria-hidden="true"
-                />
-                <span role="status">
-                  {online ? 'API Activa' : health.pending ? 'Conectando' : 'Sin conexión'}
-                </span>
-              </button>
-
-              {user ? (
-                <div className="cgpt-header-user">
-                  <span className="cgpt-role-chip">
-                    {user.role === 'admin' ? 'Admin' : 'Usuario'}
-                  </span>
-                  <span className="cgpt-header-uname">{user.nombre}</span>
-                  <button type="button" className="cgpt-logout-mini" onClick={handleLogout}>
-                    Salir
-                  </button>
-                </div>
-              ) : (
+              {!user && (
                 <div className="cgpt-auth-actions">
                   <button
                     type="button"
