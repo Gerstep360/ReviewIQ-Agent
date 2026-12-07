@@ -49,6 +49,13 @@ async function fetchJson<T>(path: string, init: RequestInit = {}, accept503 = fa
   }
 }
 
+export type AgentStreamEvent =
+  | { type: 'status'; label: string; detail?: string; route?: string }
+  | { type: 'tool_start'; tool: string; label: string }
+  | { type: 'tool_done'; tool: string; label: string; status: string; duration_ms: number }
+  | { type: 'delta'; text: string }
+  | { type: 'done'; response: AgentRunResponse }
+
 export function runAgent(
   message: string,
   history: AgentHistoryTurn[] = [],
@@ -61,6 +68,76 @@ export function runAgent(
     },
     true,
   )
+}
+
+export async function runAgentStream(
+  message: string,
+  history: AgentHistoryTurn[],
+  onEvent: (event: AgentStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<AgentRunResponse> {
+  try {
+    const response = await fetch(`${base}/agent/run/stream/`, {
+      method: 'POST',
+      headers: {
+        Accept: 'text/event-stream, application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ message, history }),
+      signal,
+    })
+
+    const ctype = response.headers.get('content-type') || ''
+    if (!response.ok || !ctype.includes('text/event-stream') || !response.body) {
+      // Fallback transparente (ej. mocks de pruebas o respuesta JSON directa)
+      return await runAgent(message, history)
+    }
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder('utf-8')
+    let buffer = ''
+    let finalResponse: AgentRunResponse | null = null
+
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+
+      let sepIndex = buffer.indexOf('\n\n')
+      while (sepIndex !== -1) {
+        const frame = buffer.slice(0, sepIndex).trim()
+        buffer = buffer.slice(sepIndex + 2)
+        for (const line of frame.split('\n')) {
+          if (!line.startsWith('data:')) continue
+          const jsonStr = line.slice(5).trim()
+          if (!jsonStr) continue
+          try {
+            const ev = JSON.parse(jsonStr) as AgentStreamEvent
+            onEvent(ev)
+            if (ev.type === 'done') {
+              finalResponse = ev.response
+            }
+          } catch {
+            // Ignora frames malformados parciales
+          }
+        }
+        sepIndex = buffer.indexOf('\n\n')
+      }
+    }
+
+    if (finalResponse) {
+      return finalResponse
+    }
+    throw new ApiError('La conexión de streaming finalizó sin respuesta completa.', 'stream_incomplete', 0)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw error
+    }
+    if (error instanceof ApiError) {
+      throw error
+    }
+    return await runAgent(message, history)
+  }
 }
 
 export function getAgentHealth(): Promise<AgentHealth> {

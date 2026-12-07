@@ -1,6 +1,9 @@
 """Vistas REST para ejecutar ReviewIQ-Agent, consultar su estado y auditar logs."""
 
+import json
+
 from django.conf import settings
+from django.http import StreamingHttpResponse
 from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework import status as http_status
 from rest_framework.response import Response
@@ -61,6 +64,32 @@ class AgentRunView(APIView):
             else http_status.HTTP_200_OK
         )
         return Response(result, status=code)
+
+
+class AgentRunStreamView(APIView):
+    """POST /api/v1/agent/run/stream/ — Streaming SSE en tiempo real (pensando, tools y tokens)."""
+
+    @extend_schema(
+        summary='Ejecutar ReviewIQ-Agent con streaming SSE en tiempo real',
+        tags=['Agente IA'],
+        request=AgentRunRequestSerializer,
+    )
+    def post(self, request):
+        serializer = AgentRunRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        message = serializer.validated_data['message']
+        history = serializer.validated_data.get('history', [])
+        agent = ReviewIQAgent()
+
+        def event_stream():
+            for event in agent.run_stream(message=message, history=history):
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+        resp = StreamingHttpResponse(event_stream(), content_type='text/event-stream; charset=utf-8')
+        resp['Cache-Control'] = 'no-cache'
+        resp['X-Accel-Buffering'] = 'no'
+        return resp
 
 
 class AgentHealthView(APIView):

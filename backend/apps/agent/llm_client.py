@@ -232,3 +232,71 @@ class NvidiaLLMClient:
         content = re.sub(r'<think>.*?</think>', '', content, flags=re.DOTALL).strip()
         meta = {'model': target_model, 'duration_ms': elapsed_ms}
         return content, meta
+
+    def stream_text(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        model: str | None = None,
+        temperature: float = 0.2,
+        max_tokens: int = 900,
+    ):
+        """Genera chunks de texto en tiempo real desde NVIDIA NIM (SSE streaming)."""
+        target_model = model or self.model
+        client = self._get_client()
+        started = time.perf_counter()
+        call_kwargs: dict[str, Any] = {
+            'temperature': temperature,
+            'max_tokens': max_tokens,
+            'stream': True,
+        }
+        if 'nvidia/nemotron' in target_model.lower():
+            call_kwargs['reasoning_effort'] = 'none'
+
+        try:
+            try:
+                stream = client.chat.completions.create(model=target_model, messages=messages, **call_kwargs)
+            except APIError as exc:
+                if 'reasoning_effort' in call_kwargs and 'reasoning_effort' in str(exc).lower():
+                    call_kwargs.pop('reasoning_effort', None)
+                    stream = client.chat.completions.create(model=target_model, messages=messages, **call_kwargs)
+                else:
+                    raise
+
+            in_think = False
+            parts: list[str] = []
+            for chunk in stream:
+                if not chunk.choices:
+                    continue
+                delta = getattr(chunk.choices[0], 'delta', None)
+                piece = getattr(delta, 'content', None) if delta is not None else None
+                if not piece:
+                    continue
+                if '<think>' in piece:
+                    in_think = True
+                    piece = piece.split('<think>', 1)[0]
+                if '</think>' in piece:
+                    in_think = False
+                    piece = piece.split('</think>', 1)[1]
+                if in_think or not piece:
+                    continue
+                parts.append(piece)
+                yield {'type': 'delta', 'text': piece}
+
+            elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+            full_text = re.sub(r'<think>.*?</think>', '', ''.join(parts), flags=re.DOTALL).strip()
+            yield {
+                'type': 'stream_end',
+                'text': full_text,
+                'meta': {'model': target_model, 'duration_ms': elapsed_ms},
+            }
+        except AuthenticationError as exc:
+            raise LLMUnavailableError('La clave NVIDIA_API_KEY fue rechazada por el proveedor LLM.', code='llm_auth_error') from exc
+        except RateLimitError as exc:
+            raise LLMUnavailableError('El servicio LLM alcanzó su límite temporal de solicitudes.', code='llm_rate_limit') from exc
+        except (APITimeoutError, APIConnectionError) as exc:
+            raise LLMUnavailableError('No fue posible conectar con el servicio LLM dentro del tiempo límite.', code='llm_connection_error') from exc
+        except LLMUnavailableError:
+            raise
+        except Exception as exc:
+            raise LLMUnavailableError(f'Error durante el streaming LLM ({type(exc).__name__}).', code='llm_error') from exc

@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { getAgentHealth, getAgentLogs, runAgent } from '../api/agentApi'
+import {
+  getAgentHealth,
+  getAgentLogs,
+  runAgentStream,
+  type AgentStreamEvent,
+} from '../api/agentApi'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import { AnalyticsRenderer } from '../components/intelligence/AnalyticsRenderer'
@@ -39,6 +44,17 @@ interface AgentPageProps {
   activeThreadId?: string | null
   onThreadsChange?: (updater: (prev: ChatThread[]) => ChatThread[]) => void
   onActiveThreadChange?: (id: string | null) => void
+  drawerOpen?: boolean
+  onOpenDrawer?: () => void
+  isGuest?: boolean
+  onOpenAuth?: (registerMode?: boolean) => void
+}
+
+interface LiveStep {
+  label: string
+  detail?: string
+  done?: boolean
+  durationMs?: number
 }
 
 const REPRODUCIBLE_TESTS: ReproducibleTestCase[] = [
@@ -291,17 +307,15 @@ const ROUTE_LABELS: Record<string, string> = {
   out_of_scope: 'Fuera de alcance',
 }
 
-const STAGE_TEXT: Record<number, string> = {
-  1: 'Analizando intención…',
-  2: 'Ejecutando herramientas y modelo ML…',
-  3: 'Redactando respuesta…',
-}
-
 export function AgentPage({
   threads: controlledThreads,
   activeThreadId: controlledThreadId,
   onThreadsChange,
   onActiveThreadChange,
+  drawerOpen = true,
+  onOpenDrawer,
+  isGuest = false,
+  onOpenAuth,
 }: AgentPageProps = {}) {
   const [localThreads, setLocalThreads] = useState<ChatThread[]>(loadStoredThreads)
   const [localThreadId, setLocalThreadId] = useState<string | null>(null)
@@ -329,8 +343,11 @@ export function AgentPage({
 
   const [input, setInput] = useState('')
   const [pending, setPending] = useState(false)
-  const [elapsedSec, setElapsedSec] = useState(0)
-  const [activeStage, setActiveStage] = useState(0)
+  const [liveLabel, setLiveLabel] = useState('Pensando')
+  const [liveDetail, setLiveDetail] = useState('')
+  const [liveSteps, setLiveSteps] = useState<LiveStep[]>([])
+  const [stepsExpanded, setStepsExpanded] = useState(false)
+  const [streamedText, setStreamedText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [agentHealth, setAgentHealth] = useState<AgentHealth | null>(null)
   const [recentLogs, setRecentLogs] = useState<AgentTrace[]>([])
@@ -341,9 +358,12 @@ export function AgentPage({
   const [menuDismissed, setMenuDismissed] = useState(false)
   const [plusMenuOpen, setPlusMenuOpen] = useState(false)
   const [plusTab, setPlusTab] = useState<'tests' | 'slash' | 'tools'>('tests')
+  const [chatMenuOpen, setChatMenuOpen] = useState(false)
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const composerRef = useRef<HTMLFormElement | null>(null)
+  const chatMenuRef = useRef<HTMLDivElement | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
   const threadEndRef = useRef<HTMLDivElement | null>(null)
 
   const activeThread = useMemo(
@@ -360,21 +380,24 @@ export function AgentPage({
   }, [])
 
   useEffect(() => {
-    if (!plusMenuOpen) return
+    if (!plusMenuOpen && !chatMenuOpen) return
     const onDocClick = (ev: MouseEvent) => {
-      if (composerRef.current && !composerRef.current.contains(ev.target as Node)) {
+      if (plusMenuOpen && composerRef.current && !composerRef.current.contains(ev.target as Node)) {
         setPlusMenuOpen(false)
+      }
+      if (chatMenuOpen && chatMenuRef.current && !chatMenuRef.current.contains(ev.target as Node)) {
+        setChatMenuOpen(false)
       }
     }
     document.addEventListener('mousedown', onDocClick)
     return () => document.removeEventListener('mousedown', onDocClick)
-  }, [plusMenuOpen])
+  }, [plusMenuOpen, chatMenuOpen])
 
   useEffect(() => {
-    if (messages.length > 0 || pending) {
+    if (messages.length > 0 || pending || streamedText) {
       threadEndRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
     }
-  }, [messages.length, pending])
+  }, [messages.length, pending, streamedText])
 
   useEffect(() => {
     const el = textareaRef.current
@@ -382,23 +405,6 @@ export function AgentPage({
     el.style.height = 'auto'
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`
   }, [input])
-
-  useEffect(() => {
-    if (!pending) {
-      setElapsedSec(0)
-      setActiveStage(0)
-      return
-    }
-    const started = Date.now()
-    const timer = window.setInterval(() => {
-      const sec = (Date.now() - started) / 1000
-      setElapsedSec(sec)
-      if (sec < 1.5) setActiveStage(1)
-      else if (sec < 4.0) setActiveStage(2)
-      else setActiveStage(3)
-    }, 100)
-    return () => clearInterval(timer)
-  }, [pending])
 
   const activeAutocomplete = useMemo(() => {
     if (menuDismissed || !input) return null
@@ -489,6 +495,12 @@ export function AgentPage({
     window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500)
   }
 
+  function stopGeneration() {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setPending(false)
+  }
+
   async function submitPrompt(customPrompt?: string) {
     const text = (customPrompt ?? input).trim()
     if (!text || pending) return
@@ -497,7 +509,11 @@ export function AgentPage({
     setPlusMenuOpen(false)
     setError(null)
     setPending(true)
-    setActiveStage(1)
+    setLiveLabel('Pensando')
+    setLiveDetail('Analizando intención y seleccionando herramientas…')
+    setLiveSteps([])
+    setStepsExpanded(false)
+    setStreamedText('')
     setMenuDismissed(false)
     if (!customPrompt) setInput('')
 
@@ -538,9 +554,32 @@ export function AgentPage({
       )
     }
 
+    const controller = new AbortController()
+    abortRef.current = controller
     const currentThreadId = threadId
+
+    const handleStreamEvent = (ev: AgentStreamEvent) => {
+      if (ev.type === 'status') {
+        setLiveLabel(ev.label)
+        if (ev.detail) setLiveDetail(ev.detail)
+        setLiveSteps((prev) => [...prev, { label: ev.label, detail: ev.detail, done: false }])
+      } else if (ev.type === 'tool_start') {
+        setLiveLabel(ev.label)
+        setLiveDetail(`Ejecutando herramienta ${ev.tool}…`)
+        setLiveSteps((prev) => [...prev, { label: ev.label, detail: ev.tool, done: false }])
+      } else if (ev.type === 'tool_done') {
+        setLiveSteps((prev) =>
+          prev.map((s, idx) =>
+            idx === prev.length - 1 ? { ...s, done: true, durationMs: ev.duration_ms } : s,
+          ),
+        )
+      } else if (ev.type === 'delta') {
+        setStreamedText((prev) => prev + ev.text)
+      }
+    }
+
     try {
-      const res = await runAgent(text, history)
+      const res = await runAgentStream(text, history, handleStreamEvent, controller.signal)
       const assistantMsg: ChatItem = {
         id: res.run_id || `a-${Date.now()}`,
         role: 'assistant',
@@ -566,12 +605,32 @@ export function AgentPage({
       }
       void refreshLogs()
     } catch (err) {
-      const msg =
-        err instanceof ApiError
-          ? err.message
-          : 'Ocurrió un error inesperado al consultar el agente.'
-      setError(msg)
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        if (streamedText.trim()) {
+          updateThreads((prev) =>
+            prev.map((t) =>
+              t.id === currentThreadId
+                ? {
+                    ...t,
+                    messages: [
+                      ...t.messages,
+                      { id: `a-stop-${Date.now()}`, role: 'assistant', text: streamedText },
+                    ],
+                  }
+                : t,
+            ),
+          )
+        }
+      } else {
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : 'Ocurrió un error inesperado al consultar el agente.'
+        setError(msg)
+      }
     } finally {
+      abortRef.current = null
+      setStreamedText('')
       setPending(false)
     }
   }
@@ -690,21 +749,29 @@ export function AgentPage({
               @
             </button>
 
-            <button
-              type="submit"
-              className={`gpt-send-blue ${input.trim() ? 'is-ready' : ''}`}
-              disabled={pending || !input.trim()}
-              aria-label="Enviar a ReviewIQ-Agent"
-              title="Enviar"
-            >
-              {pending ? (
-                <span className="gpt-spinner" aria-hidden="true" />
-              ) : (
+            {pending ? (
+              <button
+                type="button"
+                className="gpt-send-blue is-ready"
+                onClick={stopGeneration}
+                aria-label="Detener respuesta"
+                title="Detener"
+              >
+                <span className="gpt-stop-square" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className={`gpt-send-blue ${input.trim() ? 'is-ready' : ''}`}
+                disabled={!input.trim()}
+                aria-label="Enviar a ReviewIQ-Agent"
+                title="Enviar"
+              >
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4">
                   <path d="M12 19V5M5 12l7-7 7 7" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-              )}
-            </button>
+              </button>
+            )}
           </div>
         </div>
 
@@ -852,10 +919,34 @@ export function AgentPage({
 
   return (
     <div className="gpt-agent-canvas">
-      <div className="gpt-subbar">
+      {/* Estado accesible oculto para lectores de pantalla y pruebas */}
+      <span className="sr-only">
+        {agentHealth
+          ? agentHealth.status === 'ok'
+            ? 'Agente operativo'
+            : 'Agente en modo degradado'
+          : 'Comprobando agente'}
+      </span>
+
+      {/* ÚNICA barra superior minimalista estilo ChatGPT */}
+      <header className="gpt-single-topbar">
         <div className="gpt-subbar-left">
-          <span className="gpt-topbar-model">
-            {agentHealth?.llm_model?.split('/').pop() ?? 'ReviewIQ-Agent'}
+          {!drawerOpen && onOpenDrawer && (
+            <button
+              type="button"
+              className="cgpt-icon-btn"
+              title="Mostrar historial de chats"
+              aria-label="Mostrar historial de chats"
+              onClick={onOpenDrawer}
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+              </svg>
+            </button>
+          )}
+          <span className="gpt-chat-title-bar">
+            {activeThread ? activeThread.title : 'ReviewIQ'}
           </span>
         </div>
 
@@ -883,22 +974,98 @@ export function AgentPage({
           </button>
         </div>
 
-        <div className="gpt-subbar-right">
-          <span className="gpt-status-inline" title={agentHealth?.model_id ?? ''}>
-            <span
-              className={`gpt-dot ${agentHealth?.status === 'ok' ? 'ok' : 'degraded'}`}
-              aria-hidden="true"
-            />
-            <span>
-              {agentHealth
-                ? agentHealth.status === 'ok'
-                  ? 'Agente operativo'
-                  : 'Agente en modo degradado'
-                : 'Comprobando…'}
-            </span>
-          </span>
+        <div className="gpt-subbar-right" ref={chatMenuRef}>
+          {isGuest && onOpenAuth ? (
+            <div className="cgpt-auth-actions">
+              <button
+                type="button"
+                className="cgpt-btn-white"
+                onClick={() => onOpenAuth(false)}
+              >
+                Iniciar sesión
+              </button>
+              <button
+                type="button"
+                className="cgpt-btn-outline"
+                onClick={() => onOpenAuth(true)}
+              >
+                Regístrate gratis
+              </button>
+            </div>
+          ) : (
+            <div className="gpt-more-wrap">
+              <button
+                type="button"
+                className="cgpt-icon-btn"
+                title="Opciones del chat"
+                aria-label="Opciones del chat"
+                onClick={() => setChatMenuOpen((v) => !v)}
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                  <circle cx="5" cy="12" r="1.7" />
+                  <circle cx="12" cy="12" r="1.7" />
+                  <circle cx="19" cy="12" r="1.7" />
+                </svg>
+              </button>
+              {chatMenuOpen && (
+                <div className="gpt-more-menu" role="menu">
+                  {activeThread && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        updateThreads((prev) =>
+                          prev.map((x) =>
+                            x.id === activeThread.id ? { ...x, pinned: !x.pinned } : x,
+                          ),
+                        )
+                        setChatMenuOpen(false)
+                      }}
+                    >
+                      {activeThread.pinned ? 'Desfijar chat' : 'Fijar chat'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      startNewChat()
+                      setChatMenuOpen(false)
+                    }}
+                  >
+                    Chat nuevo
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setActiveTab(activeTab === 'activity' ? 'chat' : 'activity')
+                      void refreshLogs()
+                      setChatMenuOpen(false)
+                    }}
+                  >
+                    {activeTab === 'activity' ? 'Volver al chat' : 'Ver trazas y actividad'}
+                  </button>
+                  {activeThread && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="is-danger"
+                      onClick={() => {
+                        updateThreads((prev) => prev.filter((x) => x.id !== activeThread.id))
+                        selectThread(null)
+                        setChatMenuOpen(false)
+                      }}
+                    >
+                      Eliminar chat
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
-      </div>
+      </header>
 
       {activeTab === 'activity' ? (
         <section className="gpt-activity-view" aria-label="Registro de actividad del agente">
@@ -1008,7 +1175,7 @@ export function AgentPage({
         <section className="gpt-chat-stage" aria-label="Conversación activa">
           <div className="gpt-thread-scroll" aria-live="polite">
             <div className="gpt-thread-column">
-              {messages.map((item, idx) =>
+              {messages.map((item) =>
                 item.role === 'user' ? (
                   <div key={item.id} className="gpt-row-user">
                     <div className="gpt-user-bubble">{item.text}</div>
@@ -1100,7 +1267,7 @@ export function AgentPage({
                       <div className="gpt-prose">
                         <MarkdownMessage
                           text={item.text}
-                          animate={idx === messages.length - 1}
+                          animate={false}
                         />
                       </div>
 
@@ -1180,14 +1347,39 @@ export function AgentPage({
               )}
 
               {pending && (
-                <div className="gpt-thinking-row" role="status" aria-live="polite">
-                  <div className="gpt-ai-avatar is-pulsing" aria-hidden="true">
-                    <span>IQ</span>
-                  </div>
-                  <div className="gpt-thinking-text">
-                    <span>{STAGE_TEXT[activeStage] ?? STAGE_TEXT[1]}</span>
-                    <code>{elapsedSec.toFixed(1)}s</code>
-                  </div>
+                <div className="gpt-live-stream-block" role="status" aria-live="polite">
+                  <button
+                    type="button"
+                    className="gpt-shimmer-toggle"
+                    onClick={() => setStepsExpanded((v) => !v)}
+                  >
+                    <span className="gpt-shimmer-text">{liveLabel}</span>
+                    {liveSteps.length > 0 && (
+                      <span className={`gpt-chevron ${stepsExpanded ? 'is-up' : ''}`}>⌄</span>
+                    )}
+                  </button>
+
+                  {!streamedText && liveDetail && (
+                    <p className="gpt-live-detail">{liveDetail}</p>
+                  )}
+
+                  {stepsExpanded && liveSteps.length > 0 && (
+                    <ul className="gpt-live-steps-list">
+                      {liveSteps.map((st, i) => (
+                        <li key={`${st.label}-${i}`}>
+                          <span>{st.done ? '✓' : '•'}</span>
+                          <span>{st.label}</span>
+                          {st.durationMs !== undefined && <code>{st.durationMs} ms</code>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {streamedText && (
+                    <div className="gpt-prose gpt-streaming-prose">
+                      <MarkdownMessage text={streamedText} animate={false} />
+                    </div>
+                  )}
                 </div>
               )}
 

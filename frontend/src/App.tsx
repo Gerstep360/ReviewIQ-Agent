@@ -396,92 +396,65 @@ function App() {
 
       {/* 3. LIENZO PRINCIPAL FULL-SCREEN */}
       <div className="cgpt-stage">
-        <header className="cgpt-header">
-          <div className="cgpt-header-left">
-            {page === 'agente' && !drawerOpen && (
-              <>
-                <button
-                  type="button"
-                  className="cgpt-icon-btn"
-                  title="Mostrar historial de chats"
-                  aria-label="Mostrar historial de chats"
-                  onClick={() => setDrawerOpen(true)}
-                >
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9">
-                    <rect x="3" y="4" width="18" height="16" rx="2" />
-                    <path d="M9 4v16" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  className="cgpt-icon-btn"
-                  title="Chat nuevo"
-                  aria-label="Chat nuevo"
-                  onClick={handleNewChat}
-                >
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9">
-                    <path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </button>
-              </>
-            )}
-            {page !== 'agente' && (
+        {page !== 'agente' && (
+          <header className="cgpt-header">
+            <div className="cgpt-header-left">
               <span className="cgpt-header-brand">
                 {navigation.find((n) => n.id === page)?.name ?? 'ReviewIQ'}
               </span>
-            )}
-          </div>
+            </div>
 
-          <div className="cgpt-header-right">
-            <button
-              type="button"
-              className="cgpt-api-pill"
-              disabled={health.pending}
-              onClick={() => {
-                void health.reload()
-                void metrics.reload()
-              }}
-              title="Comprobar estado de la API"
-            >
-              <span
-                className={`connection-indicator ${health.pending ? 'checking' : online ? 'connected' : 'disconnected'}`}
-                aria-hidden="true"
-              />
-              <span role="status">
-                {online ? 'API Activa' : health.pending ? 'Conectando' : 'Sin conexión'}
-              </span>
-            </button>
-
-            {user ? (
-              <div className="cgpt-header-user">
-                <span className="cgpt-role-chip">
-                  {user.role === 'admin' ? 'Admin' : 'Usuario'}
+            <div className="cgpt-header-right">
+              <button
+                type="button"
+                className="cgpt-api-pill"
+                disabled={health.pending}
+                onClick={() => {
+                  void health.reload()
+                  void metrics.reload()
+                }}
+                title="Comprobar estado de la API"
+              >
+                <span
+                  className={`connection-indicator ${health.pending ? 'checking' : online ? 'connected' : 'disconnected'}`}
+                  aria-hidden="true"
+                />
+                <span role="status">
+                  {online ? 'API Activa' : health.pending ? 'Conectando' : 'Sin conexión'}
                 </span>
-                <span className="cgpt-header-uname">{user.nombre}</span>
-                <button type="button" className="cgpt-logout-mini" onClick={handleLogout}>
-                  Salir
-                </button>
-              </div>
-            ) : (
-              <div className="cgpt-auth-actions">
-                <button
-                  type="button"
-                  className="cgpt-btn-white"
-                  onClick={() => openAuth(false)}
-                >
-                  Iniciar sesión
-                </button>
-                <button
-                  type="button"
-                  className="cgpt-btn-outline"
-                  onClick={() => openAuth(true)}
-                >
-                  Regístrate gratis
-                </button>
-              </div>
-            )}
-          </div>
-        </header>
+              </button>
+
+              {user ? (
+                <div className="cgpt-header-user">
+                  <span className="cgpt-role-chip">
+                    {user.role === 'admin' ? 'Admin' : 'Usuario'}
+                  </span>
+                  <span className="cgpt-header-uname">{user.nombre}</span>
+                  <button type="button" className="cgpt-logout-mini" onClick={handleLogout}>
+                    Salir
+                  </button>
+                </div>
+              ) : (
+                <div className="cgpt-auth-actions">
+                  <button
+                    type="button"
+                    className="cgpt-btn-white"
+                    onClick={() => openAuth(false)}
+                  >
+                    Iniciar sesión
+                  </button>
+                  <button
+                    type="button"
+                    className="cgpt-btn-outline"
+                    onClick={() => openAuth(true)}
+                  >
+                    Regístrate gratis
+                  </button>
+                </div>
+              )}
+            </div>
+          </header>
+        )}
 
         <main
           className={`cgpt-content ${page === 'agente' ? 'is-agent' : ''}`}
@@ -494,6 +467,10 @@ function App() {
               activeThreadId={activeThreadId}
               onThreadsChange={handleThreadsChange}
               onActiveThreadChange={setActiveThreadId}
+              drawerOpen={drawerOpen}
+              onOpenDrawer={() => setDrawerOpen(true)}
+              isGuest={!user}
+              onOpenAuth={openAuth}
             />
           )}
 

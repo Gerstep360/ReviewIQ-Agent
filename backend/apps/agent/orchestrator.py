@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from typing import Any
+from typing import Any, Callable, Iterator
 
 from django.conf import settings
 
@@ -50,6 +50,31 @@ ANALYTICS_PRIMARY_TOOL: dict[str, str] = {
     'improvement_plan': 'build_improvement_evidence',
     'recurring_issues': 'detect_recurring_issues',
     'reputation_evolution': 'get_reputation_evolution',
+}
+
+TOOL_LIVE_LABELS: dict[str, str] = {
+    'predict_review_stars': 'Evaluando reseña con el clasificador ML',
+    'analyze_review_dimensions': 'Analizando las 5 dimensiones operativas',
+    'retrieve_response_playbook': 'Consultando protocolos del playbook comercial',
+    'get_model_metrics': 'Consultando métricas reales del clasificador',
+    'get_entity_reputation': 'Revisando reputación y semáforo del catálogo',
+    'get_entity_reviews_from_catalog': 'Leyendo reseñas guardadas del catálogo',
+    'search_playstore_apps': 'Buscando aplicaciones en Google Play Store',
+    'fetch_and_analyze_playstore_reviews': 'Extrayendo y clasificando reseñas de Google Play',
+    'compare_entity_reputation': 'Comparando reputación entre competidores',
+    'build_improvement_evidence': 'Priorizando evidencias para el plan de mejora',
+    'detect_recurring_issues': 'Agrupando problemas recurrentes con TF-IDF',
+    'get_reputation_evolution': 'Calculando evolución temporal de reputación',
+}
+
+ROUTE_LIVE_LABELS: dict[str, str] = {
+    'review_diagnosis': 'Diagnosticando reseña de Google Play',
+    'reputation_consult': 'Consultando métricas y catálogo',
+    'playstore_ops': 'Explorando Google Play Store',
+    'competitor_comparison': 'Comparando apps competidoras',
+    'improvement_plan': 'Construyendo plan de mejora',
+    'recurring_issues': 'Detectando problemas recurrentes',
+    'reputation_evolution': 'Analizando evolución temporal',
 }
 
 ROUTE_ALLOWED_TOOLS: dict[str, list[str]] = {
@@ -374,6 +399,7 @@ class ReviewIQAgent:
         history: list[dict[str, str]],
         decision: dict[str, Any],
         trace: AgentTrace,
+        on_event: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         """Paso 2 · Patrón 1 (Tool use acotado con validación estricta)."""
         trace.add_pattern('Patrón 1 · Tool use')
@@ -484,6 +510,12 @@ class ReviewIQAgent:
                     if collected['dimensions'] is not None:
                         tool_args['dimensions'] = collected['dimensions']['dimensiones_detectadas']
 
+                if on_event:
+                    on_event({
+                        'type': 'tool_start',
+                        'tool': tool_name,
+                        'label': TOOL_LIVE_LABELS.get(tool_name, f'Ejecutando {tool_name}'),
+                    })
                 started = time.perf_counter()
                 try:
                     tool_result = execute_tool(
@@ -500,6 +532,14 @@ class ReviewIQAgent:
                         duration_ms=elapsed_ms,
                         result=tool_result,
                     )
+                    if on_event:
+                        on_event({
+                            'type': 'tool_done',
+                            'tool': tool_name,
+                            'label': TOOL_LIVE_LABELS.get(tool_name, tool_name),
+                            'status': 'ok',
+                            'duration_ms': round(elapsed_ms, 1),
+                        })
                     self._store_tool_output(collected, tool_name, tool_result)
                     loop_messages.append({
                         'role': 'tool',
@@ -587,6 +627,7 @@ class ReviewIQAgent:
                 allowed_set,
                 collected,
                 trace,
+                on_event=on_event,
             )
 
         if (
@@ -606,6 +647,7 @@ class ReviewIQAgent:
                 allowed_set,
                 collected,
                 trace,
+                on_event=on_event,
             )
 
         if (
@@ -621,6 +663,7 @@ class ReviewIQAgent:
                 allowed_set,
                 collected,
                 trace,
+                on_event=on_event,
             )
 
         # Fallback determinista para rutas analíticas CU-26..CU-29 si el LLM no emitió tool_calls
@@ -638,6 +681,7 @@ class ReviewIQAgent:
                     allowed_set,
                     collected,
                     trace,
+                    on_event=on_event,
                 )
 
         return collected
@@ -691,7 +735,14 @@ class ReviewIQAgent:
         allowed_set: set[str],
         collected: dict[str, Any],
         trace: AgentTrace,
+        on_event: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
+        if on_event:
+            on_event({
+                'type': 'tool_start',
+                'tool': tool_name,
+                'label': TOOL_LIVE_LABELS.get(tool_name, f'Ejecutando {tool_name}'),
+            })
         started = time.perf_counter()
         try:
             result = execute_tool(
@@ -708,6 +759,14 @@ class ReviewIQAgent:
                 duration_ms=elapsed_ms,
                 result=result,
             )
+            if on_event:
+                on_event({
+                    'type': 'tool_done',
+                    'tool': tool_name,
+                    'label': TOOL_LIVE_LABELS.get(tool_name, tool_name),
+                    'status': 'ok',
+                    'duration_ms': round(elapsed_ms, 1),
+                })
             self._store_tool_output(collected, tool_name, result)
         except PredictionServiceFailure as exc:
             elapsed_ms = (time.perf_counter() - started) * 1000
@@ -904,6 +963,198 @@ class ReviewIQAgent:
                 answer=friendly,
                 log_record=log_record,
             )
+
+    def run_stream(
+        self,
+        message: str,
+        history: list[dict[str, str]] | None = None,
+    ) -> Iterator[dict[str, Any]]:
+        """Ejecuta ReviewIQ-Agent emitiendo eventos en vivo (pensando, tools y tokens SSE)."""
+        cleaned_message, clean_history = self._validate_inputs(message, history)
+        trace = AgentTrace(input_message=cleaned_message, max_tool_calls=self.max_tool_calls)
+        buffered_events: list[dict[str, Any]] = []
+
+        yield {
+            'type': 'status',
+            'label': 'Pensando',
+            'detail': 'Analizando intención y verificando alcance de la consulta…',
+        }
+
+        try:
+            decision = self._route_request(cleaned_message, clean_history, trace)
+            route = decision['route']
+
+            if route == 'need_more_info':
+                question = (
+                    str(decision.get('clarification_question') or '').strip()
+                    or 'Para ayudarte con el diagnóstico, por favor pega el texto de la reseña de Google Play o indícame el nombre de la aplicación que deseas consultar.'
+                )
+                log_record = trace.finalize(status='need_more_info', persist=self.persist_logs)
+                yield {'type': 'delta', 'text': question}
+                yield {
+                    'type': 'done',
+                    'response': self._build_response(
+                        status='need_more_info',
+                        answer=question,
+                        log_record=log_record,
+                    ),
+                }
+                return
+
+            if route == 'out_of_scope':
+                reply = (
+                    str(decision.get('direct_response') or '').strip()
+                    or 'Esta solicitud está fuera del alcance de ReviewIQ-Agent. Solo puedo evaluar reseñas de aplicaciones de Google Play en español (1–5 estrellas y 5 dimensiones), buscar o sincronizar apps de Google Play, consultar métricas reales del modelo o analizar la reputación de apps del catálogo.'
+                )
+                log_record = trace.finalize(status='out_of_scope', persist=self.persist_logs)
+                yield {'type': 'delta', 'text': reply}
+                yield {
+                    'type': 'done',
+                    'response': self._build_response(
+                        status='out_of_scope',
+                        answer=reply,
+                        log_record=log_record,
+                    ),
+                }
+                return
+
+            yield {
+                'type': 'status',
+                'label': ROUTE_LIVE_LABELS.get(route, 'Procesando consulta'),
+                'detail': str(decision.get('reason') or 'Seleccionando herramientas especializadas…'),
+                'route': route,
+            }
+
+            collected = self._run_tool_loop(
+                route,
+                cleaned_message,
+                clean_history,
+                decision,
+                trace,
+                on_event=buffered_events.append,
+            )
+            for ev in buffered_events:
+                yield ev
+
+            if collected.get('clarification') and collected.get('analytics') is None:
+                clarif = collected['clarification']
+                msg = str(clarif.get('message') or 'Necesito que precises los datos de tu consulta.')
+                candidates = (clarif.get('details') or {}).get('candidates') or []
+                if candidates:
+                    names = ', '.join(f"{c.get('nombre')}" for c in candidates if c.get('nombre'))
+                    if names:
+                        msg = f"{msg} Opciones encontradas en el catálogo: {names}."
+                log_record = trace.finalize(status='need_more_info', persist=self.persist_logs)
+                yield {'type': 'delta', 'text': msg}
+                yield {
+                    'type': 'done',
+                    'response': self._build_response(
+                        status='need_more_info',
+                        answer=msg,
+                        log_record=log_record,
+                        collected=collected,
+                    ),
+                }
+                return
+
+            if collected.get('analytics') is not None:
+                trace.record_analytics_meta(collected['analytics'])
+
+            yield {
+                'type': 'status',
+                'label': 'Redactando respuesta',
+                'detail': 'Sintetizando resultados verificables…',
+            }
+
+            trace.add_pattern('Patrón 4 · Prompt chaining')
+            chain_payload = {
+                'solicitud_original': cleaned_message,
+                'decision_router': {
+                    'route': route,
+                    'reason': decision.get('reason'),
+                    'review_text': decision.get('review_text'),
+                    'entity_name': decision.get('entity_name'),
+                },
+                'evidencia_herramientas': {
+                    key: value for key, value in collected.items() if value is not None
+                },
+            }
+            synthesis_messages: list[dict[str, Any]] = [
+                {'role': 'system', 'content': SYNTHESIS_PROMPTS[route]},
+                *clean_history,
+                {
+                    'role': 'user',
+                    'content': (
+                        'Responde a la solicitud del usuario usando el contexto previo si aplica y únicamente esta evidencia estructurada:\n'
+                        + json.dumps(chain_payload, ensure_ascii=False, indent=2)
+                    ),
+                },
+            ]
+
+            answer = ''
+            stream_meta: dict[str, Any] = {'model': self.llm.model, 'duration_ms': 0.0}
+            if hasattr(self.llm, 'stream_text'):
+                for ev in self.llm.stream_text(synthesis_messages, temperature=0.2, max_tokens=900):
+                    if ev['type'] == 'delta':
+                        yield ev
+                    elif ev['type'] == 'stream_end':
+                        answer = ev['text']
+                        stream_meta = ev['meta']
+            else:
+                answer, stream_meta = self.llm.complete_text(synthesis_messages, temperature=0.2, max_tokens=900)
+                yield {'type': 'delta', 'text': answer}
+
+            trace.record_llm_call(
+                step='synthesis_chain',
+                model=stream_meta['model'],
+                duration_ms=stream_meta['duration_ms'],
+                summary=f'chars={len(answer)}',
+            )
+            log_record = trace.finalize(status='ok', persist=self.persist_logs)
+            yield {
+                'type': 'done',
+                'response': self._build_response(
+                    status='ok',
+                    answer=answer,
+                    log_record=log_record,
+                    collected=collected,
+                ),
+            }
+
+        except PredictionServiceFailure as exc:
+            log_record = trace.finalize(status='prediction_error', persist=self.persist_logs)
+            friendly = (
+                'El servicio de predicción de ReviewIQ no está disponible en este momento, '
+                'por lo que no puedo emitir una clasificación verificable de estrellas ni fabricar un resultado estimado. '
+                f'Detalle técnico registrado: {exc} (código: {exc.code}, ejecución: {trace.run_id}). '
+                'Por favor verifica el estado en /api/v1/health/ e intenta nuevamente.'
+            )
+            yield {'type': 'delta', 'text': friendly}
+            yield {
+                'type': 'done',
+                'response': self._build_response(
+                    status='prediction_error',
+                    answer=friendly,
+                    log_record=log_record,
+                ),
+            }
+
+        except LLMUnavailableError as exc:
+            trace.record_error(stage='llm', code=exc.code, message=str(exc))
+            log_record = trace.finalize(status='llm_error', persist=self.persist_logs)
+            friendly = (
+                'No fue posible completar la decisión del modelo de lenguaje en este momento. '
+                f'Detalle: {exc} (ejecución: {trace.run_id}).'
+            )
+            yield {'type': 'delta', 'text': friendly}
+            yield {
+                'type': 'done',
+                'response': self._build_response(
+                    status='llm_error',
+                    answer=friendly,
+                    log_record=log_record,
+                ),
+            }
 
     @staticmethod
     def _build_response(
