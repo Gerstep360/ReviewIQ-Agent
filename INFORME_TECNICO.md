@@ -125,13 +125,29 @@ flowchart TD
 
 ## 4. Justificación de los Patrones Agénticos Elegidos
 
-Se combinaron **tres patrones complementarios** dentro del mismo flujo de trabajo (superando el mínimo de dos requerido):
+Se evaluaron los **nueve patrones estudiados en la asignatura** frente a los requisitos de determinismo, latencia, seguridad y auditabilidad de ReviewIQ, eligiendo e integrando **tres patrones complementarios dentro del mismo caso de uso** (`CU-21` y `CU-26..CU-29`), superando el mínimo de dos exigido:
 
-| Patrón | Ubicación en el código | Por qué se eligió para ReviewIQ |
+### Evaluación comparativa de los 9 patrones estudiados
+
+| Patrón estudiado | Comportamiento esperado | Decisión | Justificación en ReviewIQ-Agent |
+|---|---|---|---|
+| **1. Tool use** | Solicita herramientas con argumentos definidos y utiliza sus resultados. | **ELEGIDO** | Permite invocar con esquemas JSON estrictos el clasificador ML real (`predict_review_stars`), dimensiones 5D, playbook, Google Play y los 4 servicios deterministas de inteligencia comercial sin delegar nunca estrellas ni cálculos al LLM. |
+| **2. Planning** | Propone un plan de acciones y verifica su orden y viabilidad antes de ejecutarlo. | No elegido | Las dependencias de ReviewIQ son canónicas y deterministas (`predict` → `dimensions` → `playbook`); una etapa de planeación libre agregaría latencia LLM sin mejorar la precisión. |
+| **3. ReAct** | Alterna decisiones y acciones según los resultados observados. | No elegido | Un bucle ReAct abierto aumenta riesgo de llamadas redundantes; conviene un especialista con lista blanca estricta (`AGENT_MAX_TOOL_CALLS=4`) y salida temprana. |
+| **4. Prompt chaining** | Encadena llamadas al modelo y usa la salida de una como entrada de la siguiente. | **ELEGIDO** | Separa el enrutamiento estructurado (`T=0.0`) de la síntesis comercial final (`T=0.2`), anclando toda respuesta a evidencia verificable y mitigando prompt-injection. |
+| **5. Plan-and-Execute** | Separa la elaboración del plan de su ejecución y lo ajusta cuando corresponde. | No elegido | Orientado a tareas largas con replanificación dinámica; ReviewIQ resuelve cada consulta en 1–3 herramientas rápidas. |
+| **6. CodeAct** | Expresa acciones mediante código y las ejecuta en un entorno aislado. | No elegido | Ejecutar código generado por LLM agrega riesgo de seguridad y sobrecarga de sandbox cuando los servicios de TF-IDF, clustering y agregación ya están probados en Python. |
+| **7. Router y especialistas** | Dirige la solicitud hacia un flujo especializado según su intención. | **ELEGIDO** | Coexisten 9 intenciones distintas (diagnóstico, métricas ML, catálogo, Play Store, 4 rutas de inteligencia comercial, clarificación y fuera de alcance); evita invocar herramientas innecesarias (`0 tools` en incompletas/fuera de alcance) y aplica mínimo privilegio. |
+| **8. Paralelización** | Ejecuta tareas independientes de forma concurrente y combina sus resultados. | No elegido | En `CU-21` las herramientas dependen secuencialmente entre sí, y en `CU-26..CU-29` el servicio de cohorte agrega todo en `<50 ms` de forma determinista. |
+| **9. Human in the loop** | Pausa una acción para que una persona la apruebe, corrija o rechace. | No elegido | ReviewIQ-Agent no ejecuta acciones comerciales destructivas automáticamente (entrega borradores y planes editables); ante ambigüedad solicita aclaración (`need_more_info`). |
+
+### Dónde interviene cada patrón elegido dentro del código
+
+| Patrón | Ubicación en el código | Dónde y cómo interviene |
 |---|---|---|
-| **Patrón 7 · Router y especialistas** | `orchestrator.py` (`_route_request`, `ROUTER_SYSTEM_PROMPT`, `ROUTE_ALLOWED_TOOLS`) | En ReviewIQ coexisten solicitudes distintas: diagnosticar una reseña libre, auditar métricas/reputación, explorar Google Play Store, peticiones incompletas y temas fuera de dominio. El enrutador separa intenciones antes de tocar herramientas, evita invocar el clasificador ML cuando no corresponde (`need_more_info`, `out_of_scope`) y restringe qué herramientas puede ver cada especialista (mínimo privilegio). |
-| **Patrón 1 · Tool use** | `orchestrator.py` (`_run_tool_loop`) y `tools.py` (`TOOL_SCHEMAS`, `execute_tool`) | Permite que el LLM invoque con argumentos tipados y validados el **clasificador real del dominio** (`predict_review_stars` → `model_service.inference()`), el analizador 5D (`analyze_review_dimensions`), el playbook (`retrieve_response_playbook`), las métricas congeladas (`get_model_metrics`), el catálogo y Google Play. Acotado por `AGENT_MAX_TOOL_CALLS=4` y validado antes de ejecutar, impide bucles infinitos y garantiza resultados no simulados. |
-| **Patrón 4 · Prompt chaining** | `orchestrator.py` (`_synthesize_response`, `SYNTHESIS_PROMPTS`) | Encadena la salida estructurada de la primera etapa (intención del Router), el historial de conversación y la evidencia real recolectada por las herramientas como entrada de una llamada final de síntesis. Así toda respuesta queda anclada a datos verificables (estrellas, probabilidades, `model_id`, citas `SEC-SEV-*`/`SEC-DIM-*` o métricas reales). |
+| **Patrón 7 · Router y especialistas** | `orchestrator.py` (`_route_request`, `ROUTER_SYSTEM_PROMPT`, `ROUTE_ALLOWED_TOOLS`) | **Paso 1 (Llamada LLM #1, `T=0.0`):** clasifica la intención en una de las 9 rutas, extrae entidades/fechas/granularidad y asigna la lista blanca de herramientas permitidas. Queda registrado en `trace.patterns_activated` y `trace.route`. |
+| **Patrón 1 · Tool use** | `orchestrator.py` (`_run_tool_loop`) y `tools.py` (12 `TOOL_SCHEMAS`, `execute_tool`) | **Paso 2 (Llamada LLM #2):** valida whitelist, argumentos y tope `AGENT_MAX_TOOL_CALLS=4`; ejecuta el predictor real (`predict_review_stars`), dimensiones, playbook, catálogo, Play Store o los 4 servicios deterministas en `intelligence/`. Queda registrado en `trace.tool_calls`. |
+| **Patrón 4 · Prompt chaining** | `orchestrator.py` (`_synthesize_response`, `SYNTHESIS_PROMPTS`) | **Paso 3 (Llamada LLM final):** encadena la decisión del Router, el historial de hasta 8 turnos y la evidencia real (`prediction` / `analytics`) como entrada de la síntesis final verificable con citas `SEC-*` y advertencias muestrales. |
 
 ### Límites, validaciones y registro implementados
 - **Validación de entradas y argumentos:** `AgentRunRequestSerializer` y `_validate_inputs()` rechazan mensajes vacíos, tipos inválidos, caracteres nulos y textos mayores a 3.000 caracteres. Además, `execute_tool()` valida la whitelist por ruta y cada argumento antes de invocar cualquier herramienta.
