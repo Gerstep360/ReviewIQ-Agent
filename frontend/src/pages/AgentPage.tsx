@@ -5,29 +5,16 @@ import { Icon } from '../components/Icon'
 import { AnalyticsRenderer } from '../components/intelligence/AnalyticsRenderer'
 import { MarkdownMessage } from '../components/MarkdownMessage'
 import { ProbabilityBars } from '../components/ProbabilityBars'
+import {
+  loadStoredThreads,
+  makeTitleFromPrompt,
+  saveStoredThreads,
+  type ChatItem,
+  type ChatThread,
+} from '../lib/agentThreads'
 import { number, percent } from '../lib/format'
-import type {
-  AgentHealth,
-  AgentHistoryTurn,
-  AgentRunResponse,
-  AgentTrace,
-} from '../types/agent'
+import type { AgentHealth, AgentHistoryTurn, AgentTrace } from '../types/agent'
 import { STAR_VALUES } from '../types/reviewiq'
-
-interface ChatItem {
-  id: string
-  role: 'user' | 'assistant'
-  text: string
-  response?: AgentRunResponse
-}
-
-interface ChatThread {
-  id: string
-  title: string
-  pinned: boolean
-  updatedAt: number
-  messages: ChatItem[]
-}
 
 interface AutocompleteOption {
   id: string
@@ -38,7 +25,12 @@ interface AutocompleteOption {
   action?: 'clear'
 }
 
-const THREADS_STORAGE_KEY = 'reviewiq_agent_threads_v2'
+interface AgentPageProps {
+  threads?: ChatThread[]
+  activeThreadId?: string | null
+  onThreadsChange?: (updater: (prev: ChatThread[]) => ChatThread[]) => void
+  onActiveThreadChange?: (id: string | null) => void
+}
 
 const SLASH_COMMANDS: AutocompleteOption[] = [
   {
@@ -244,28 +236,36 @@ const STAGE_TEXT: Record<number, string> = {
   3: 'Redactando respuesta…',
 }
 
-function loadStoredThreads(): ChatThread[] {
-  try {
-    const raw = window.localStorage.getItem(THREADS_STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
+export function AgentPage({
+  threads: controlledThreads,
+  activeThreadId: controlledThreadId,
+  onThreadsChange,
+  onActiveThreadChange,
+}: AgentPageProps = {}) {
+  const [localThreads, setLocalThreads] = useState<ChatThread[]>(loadStoredThreads)
+  const [localThreadId, setLocalThreadId] = useState<string | null>(null)
+
+  const threads = controlledThreads ?? localThreads
+  const activeThreadId =
+    controlledThreadId !== undefined ? controlledThreadId : localThreadId
+
+  const updateThreads = (updater: (prev: ChatThread[]) => ChatThread[]) => {
+    if (onThreadsChange) {
+      onThreadsChange(updater)
+    } else {
+      setLocalThreads((prev) => {
+        const next = updater(prev)
+        saveStoredThreads(next)
+        return next
+      })
+    }
   }
-}
 
-function makeTitleFromPrompt(prompt: string): string {
-  const clean = prompt.replace(/\s+/g, ' ').trim()
-  return clean.length > 36 ? `${clean.slice(0, 36)}…` : clean || 'Chat nuevo'
-}
+  const selectThread = (id: string | null) => {
+    if (onActiveThreadChange) onActiveThreadChange(id)
+    else setLocalThreadId(id)
+  }
 
-export function AgentPage() {
-  const [threads, setThreads] = useState<ChatThread[]>(loadStoredThreads)
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(() => {
-    const stored = loadStoredThreads()
-    return stored[0]?.id ?? null
-  })
   const [input, setInput] = useState('')
   const [pending, setPending] = useState(false)
   const [elapsedSec, setElapsedSec] = useState(0)
@@ -275,9 +275,6 @@ export function AgentPage() {
   const [recentLogs, setRecentLogs] = useState<AgentTrace[]>([])
   const [selectedTrace, setSelectedTrace] = useState<AgentTrace | null>(null)
   const [activeTab, setActiveTab] = useState<'chat' | 'activity'>('chat')
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [menuIndex, setMenuIndex] = useState(0)
   const [menuDismissed, setMenuDismissed] = useState(false)
@@ -297,14 +294,6 @@ export function AgentPage() {
       .catch(() => setAgentHealth(null))
     void refreshLogs()
   }, [])
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(THREADS_STORAGE_KEY, JSON.stringify(threads.slice(0, 30)))
-    } catch {
-      // noop
-    }
-  }, [threads])
 
   useEffect(() => {
     if (messages.length > 0 || pending) {
@@ -335,15 +324,6 @@ export function AgentPage() {
     }, 100)
     return () => clearInterval(timer)
   }, [pending])
-
-  const filteredThreads = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    const list = q ? threads.filter((t) => t.title.toLowerCase().includes(q)) : threads
-    return {
-      pinned: list.filter((t) => t.pinned),
-      recent: list.filter((t) => !t.pinned),
-    }
-  }, [threads, searchQuery])
 
   const activeAutocomplete = useMemo(() => {
     if (menuDismissed || !input) return null
@@ -384,25 +364,12 @@ export function AgentPage() {
   }
 
   function startNewChat() {
-    setActiveThreadId(null)
+    selectThread(null)
     setActiveTab('chat')
     setError(null)
     setInput('')
     setMenuDismissed(false)
     window.requestAnimationFrame(() => textareaRef.current?.focus())
-  }
-
-  function togglePinThread(id: string) {
-    setThreads((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t)),
-    )
-  }
-
-  function deleteThread(id: string) {
-    setThreads((prev) => prev.filter((t) => t.id !== id))
-    if (activeThreadId === id) {
-      setActiveThreadId(null)
-    }
   }
 
   function applyAutocomplete(option: AutocompleteOption) {
@@ -467,11 +434,11 @@ export function AgentPage() {
         updatedAt: Date.now(),
         messages: [userMsg],
       }
-      setThreads((prev) => [created, ...prev])
-      setActiveThreadId(threadId)
+      updateThreads((prev) => [created, ...prev])
+      selectThread(threadId)
     } else {
       const targetId = threadId
-      setThreads((prev) =>
+      updateThreads((prev) =>
         prev.map((t) =>
           t.id === targetId
             ? { ...t, updatedAt: Date.now(), messages: [...t.messages, userMsg] }
@@ -489,7 +456,7 @@ export function AgentPage() {
         text: res.answer,
         response: res,
       }
-      setThreads((prev) =>
+      updateThreads((prev) =>
         prev.map((t) =>
           t.id === currentThreadId
             ? {
@@ -670,142 +637,41 @@ export function AgentPage() {
   )
 
   return (
-    <div className={`gpt-shell ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
-      {/* Sidebar estilo ChatGPT */}
-      <aside className="gpt-sidebar" aria-label="Conversaciones de ReviewIQ-Agent">
-        <div className="gpt-sidebar-top">
-          <span className="gpt-brand">ReviewIQ</span>
-          <div className="gpt-sidebar-icons">
-            <button
-              type="button"
-              className={`gpt-icon-btn ${searchOpen ? 'is-active' : ''}`}
-              title="Buscar chats"
-              aria-label="Buscar chats"
-              onClick={() => setSearchOpen((v) => !v)}
-            >
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9">
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className="gpt-icon-btn"
-              title="Ocultar barra lateral"
-              aria-label="Ocultar barra lateral"
-              onClick={() => setSidebarOpen(false)}
-            >
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9">
-                <rect x="3" y="4" width="18" height="16" rx="2" />
-                <path d="M9 4v16" />
-              </svg>
-            </button>
-          </div>
+    <div className="gpt-agent-canvas">
+      {/* Sub-barra limpia del chat: modelo · switch Chat/Actividad · estado */}
+      <div className="gpt-subbar">
+        <div className="gpt-subbar-left">
+          <span className="gpt-topbar-model">
+            {agentHealth?.llm_model?.split('/').pop() ?? 'ReviewIQ-Agent'}
+          </span>
         </div>
 
-        <button type="button" className="gpt-new-chat-btn" onClick={startNewChat}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9">
-            <path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span>Chat nuevo</span>
-        </button>
-
-        {searchOpen && (
-          <div className="gpt-search-wrap">
-            <input
-              type="text"
-              className="gpt-search-input"
-              placeholder="Filtrar chats…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-        )}
-
-        <div className="gpt-thread-list">
-          {filteredThreads.pinned.length > 0 && (
-            <div className="gpt-thread-group">
-              <div className="gpt-group-label">Fijados</div>
-              {filteredThreads.pinned.map((t) => (
-                <div
-                  key={t.id}
-                  className={`gpt-thread-row ${t.id === activeThreadId && activeTab === 'chat' ? 'is-active' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className="gpt-thread-title"
-                    onClick={() => {
-                      setActiveThreadId(t.id)
-                      setActiveTab('chat')
-                    }}
-                  >
-                    {t.title}
-                  </button>
-                  <div className="gpt-thread-actions">
-                    <button
-                      type="button"
-                      title="Desfijar"
-                      onClick={() => togglePinThread(t.id)}
-                    >
-                      ★
-                    </button>
-                    <button
-                      type="button"
-                      title="Eliminar"
-                      onClick={() => deleteThread(t.id)}
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="gpt-thread-group">
-            <div className="gpt-group-label">Recientes</div>
-            {filteredThreads.recent.length === 0 ? (
-              <div className="gpt-sidebar-empty">Sin conversaciones guardadas</div>
-            ) : (
-              filteredThreads.recent.map((t) => (
-                <div
-                  key={t.id}
-                  className={`gpt-thread-row ${t.id === activeThreadId && activeTab === 'chat' ? 'is-active' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className="gpt-thread-title"
-                    onClick={() => {
-                      setActiveThreadId(t.id)
-                      setActiveTab('chat')
-                    }}
-                  >
-                    {t.title}
-                  </button>
-                  <div className="gpt-thread-actions">
-                    <button
-                      type="button"
-                      title="Fijar"
-                      onClick={() => togglePinThread(t.id)}
-                    >
-                      ☆
-                    </button>
-                    <button
-                      type="button"
-                      title="Eliminar"
-                      onClick={() => deleteThread(t.id)}
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+        <div className="gpt-mode-switch" role="tablist" aria-label="Modo del agente">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'chat'}
+            className={activeTab === 'chat' ? 'is-active' : ''}
+            onClick={() => setActiveTab('chat')}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'activity'}
+            className={activeTab === 'activity' ? 'is-active' : ''}
+            onClick={() => {
+              setActiveTab('activity')
+              void refreshLogs()
+            }}
+          >
+            Actividad ({recentLogs.length})
+          </button>
         </div>
 
-        <div className="gpt-sidebar-footer">
-          <div className="gpt-status-pill">
+        <div className="gpt-subbar-right">
+          <span className="gpt-status-inline" title={agentHealth?.model_id ?? ''}>
             <span
               className={`gpt-dot ${agentHealth?.status === 'ok' ? 'ok' : 'degraded'}`}
               aria-hidden="true"
@@ -815,405 +681,325 @@ export function AgentPage() {
                 ? agentHealth.status === 'ok'
                   ? 'Agente operativo'
                   : 'Agente en modo degradado'
-                : 'Comprobando agente…'}
+                : 'Comprobando…'}
             </span>
-          </div>
-          <div className="gpt-model-sub">
-            {agentHealth?.model_id ?? 'modelo pendiente'} · máx. {agentHealth?.max_tool_calls ?? 4} tools
-          </div>
+          </span>
         </div>
-      </aside>
+      </div>
 
-      {/* Canvas principal */}
-      <div className="gpt-main">
-        {/* Barra superior minimalista tipo ChatGPT */}
-        <header className="gpt-topbar">
-          <div className="gpt-topbar-left">
-            {!sidebarOpen && (
-              <>
-                <button
-                  type="button"
-                  className="gpt-icon-btn"
-                  title="Mostrar barra lateral"
-                  aria-label="Mostrar barra lateral"
-                  onClick={() => setSidebarOpen(true)}
-                >
-                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9">
-                    <rect x="3" y="4" width="18" height="16" rx="2" />
-                    <path d="M9 4v16" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  className="gpt-icon-btn"
-                  title="Chat nuevo"
-                  aria-label="Chat nuevo"
-                  onClick={startNewChat}
-                >
-                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9">
-                    <path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </button>
-              </>
-            )}
-            <span className="gpt-topbar-model">
-              {agentHealth?.llm_model?.split('/').pop() ?? 'ReviewIQ-Agent'}
-            </span>
-          </div>
-
-          {/* Toggle central tipo Chat | Actividad */}
-          <div className="gpt-mode-switch" role="tablist" aria-label="Modo del agente">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'chat'}
-              className={activeTab === 'chat' ? 'is-active' : ''}
-              onClick={() => setActiveTab('chat')}
-            >
-              Chat
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'activity'}
-              className={activeTab === 'activity' ? 'is-active' : ''}
-              onClick={() => {
-                setActiveTab('activity')
-                void refreshLogs()
-              }}
-            >
-              Actividad ({recentLogs.length})
-            </button>
-          </div>
-
-          <div className="gpt-topbar-right">
-            <button
-              type="button"
-              className="gpt-subtle-btn"
-              onClick={startNewChat}
-            >
-              + Nuevo
-            </button>
-          </div>
-        </header>
-
-        {/* Vista de Actividad / Auditoría */}
-        {activeTab === 'activity' ? (
-          <section className="gpt-activity-view" aria-label="Registro de actividad del agente">
-            <div className="gpt-activity-inner">
-              <div className="gpt-activity-head">
-                <div>
-                  <h2>Auditoría y trazas del agente</h2>
-                  <p className="gpt-muted">
-                    Registro reproducible de ejecuciones (<code>GET /api/v1/agent/logs/</code>).
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="gpt-subtle-btn"
-                  onClick={() => void refreshLogs()}
-                >
-                  Actualizar
-                </button>
+      {activeTab === 'activity' ? (
+        <section className="gpt-activity-view" aria-label="Registro de actividad del agente">
+          <div className="gpt-activity-inner">
+            <div className="gpt-activity-head">
+              <div>
+                <h2>Auditoría y trazas del agente</h2>
+                <p className="gpt-muted">
+                  Registro reproducible de ejecuciones (<code>GET /api/v1/agent/logs/</code>).
+                </p>
               </div>
+              <button
+                type="button"
+                className="gpt-subtle-btn"
+                onClick={() => void refreshLogs()}
+              >
+                Actualizar
+              </button>
+            </div>
 
-              <div className="gpt-activity-grid">
-                <div className="gpt-log-list">
-                  {recentLogs.length === 0 ? (
-                    <div className="gpt-sidebar-empty">Sin ejecuciones registradas aún.</div>
-                  ) : (
-                    recentLogs.map((log) => (
-                      <button
-                        key={log.run_id}
-                        type="button"
-                        className={`gpt-log-card ${selectedTrace?.run_id === log.run_id ? 'is-selected' : ''}`}
-                        onClick={() => setSelectedTrace(log)}
-                      >
-                        <div className="gpt-log-card-top">
-                          <code>{log.run_id}</code>
-                          <span className={`gpt-mini-status status-${log.final_status}`}>
-                            {log.final_status}
-                          </span>
-                        </div>
-                        <div className="gpt-log-card-msg">{log.input_message}</div>
-                        <div className="gpt-log-card-meta">
-                          <span>{ROUTE_LABELS[log.route ?? ''] ?? log.route ?? '—'}</span>
-                          <span>
-                            {log.tool_calls_count}/{log.max_tool_calls} tools · {number(log.total_ms, 0)} ms
-                          </span>
-                        </div>
-                      </button>
-                    ))
-                  )}
-                </div>
-
-                <div className="gpt-log-detail">
-                  {selectedTrace ? (
-                    <>
-                      <div className="gpt-log-detail-head">
-                        <code>{selectedTrace.run_id}</code>
-                        <span className={`gpt-mini-status status-${selectedTrace.final_status}`}>
-                          {selectedTrace.final_status}
+            <div className="gpt-activity-grid">
+              <div className="gpt-log-list">
+                {recentLogs.length === 0 ? (
+                  <div className="gpt-sidebar-empty">Sin ejecuciones registradas aún.</div>
+                ) : (
+                  recentLogs.map((log) => (
+                    <button
+                      key={log.run_id}
+                      type="button"
+                      className={`gpt-log-card ${selectedTrace?.run_id === log.run_id ? 'is-selected' : ''}`}
+                      onClick={() => setSelectedTrace(log)}
+                    >
+                      <div className="gpt-log-card-top">
+                        <code>{log.run_id}</code>
+                        <span className={`gpt-mini-status status-${log.final_status}`}>
+                          {log.final_status}
                         </span>
                       </div>
-                      <p className="gpt-log-reason">
-                        <strong>Decisión:</strong> {selectedTrace.decision_reason || '—'}
-                      </p>
-                      <div className="gpt-pattern-row">
-                        {selectedTrace.patterns_activated.map((p) => (
-                          <span key={p} className="gpt-micro-pill">
-                            {p}
-                          </span>
-                        ))}
+                      <div className="gpt-log-card-msg">{log.input_message}</div>
+                      <div className="gpt-log-card-meta">
+                        <span>{ROUTE_LABELS[log.route ?? ''] ?? log.route ?? '—'}</span>
+                        <span>
+                          {log.tool_calls_count}/{log.max_tool_calls} tools · {number(log.total_ms, 0)} ms
+                        </span>
                       </div>
-                      <pre className="gpt-trace-pre">
-                        {JSON.stringify(selectedTrace, null, 2)}
-                      </pre>
-                    </>
-                  ) : (
-                    <div className="gpt-sidebar-empty">Selecciona una ejecución para inspeccionar su traza.</div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </section>
-        ) : isEmptyChat ? (
-          /* Estado inicial centrado idéntico a ChatGPT */
-          <section className="gpt-empty-stage" aria-label="Nuevo chat de ReviewIQ">
-            <div className="gpt-empty-box">
-              <h1 className="gpt-empty-title" tabIndex={-1}>
-                Listo cuando quieras.
-              </h1>
-
-              {renderComposer(true)}
-
-              <div className="gpt-suggestions" aria-label="Sugerencias rápidas">
-                {SUGGESTIONS.map((sug) => (
-                  <button
-                    key={sug.id}
-                    type="button"
-                    className="gpt-suggestion-row"
-                    disabled={pending}
-                    onClick={() => void submitPrompt(sug.prompt)}
-                  >
-                    <span
-                      className="gpt-sug-icon"
-                      style={{ background: sug.color }}
-                      aria-hidden="true"
-                    />
-                    <span>{sug.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-        ) : (
-          /* Conversación activa centrada estilo ChatGPT */
-          <section className="gpt-chat-stage" aria-label="Conversación activa">
-            <div className="gpt-thread-scroll" aria-live="polite">
-              <div className="gpt-thread-column">
-                {messages.map((item, idx) =>
-                  item.role === 'user' ? (
-                    <div key={item.id} className="gpt-row-user">
-                      <div className="gpt-user-bubble">{item.text}</div>
-                    </div>
-                  ) : (
-                    <article key={item.id} className="gpt-row-assistant">
-                      <div className="gpt-ai-avatar" aria-hidden="true">
-                        <span>IQ</span>
-                      </div>
-
-                      <div className="gpt-ai-content">
-                        {item.response && (
-                          <div className="gpt-ai-meta">
-                            {item.response.route && (
-                              <span className="gpt-micro-pill">
-                                {ROUTE_LABELS[item.response.route] ?? item.response.route}
-                              </span>
-                            )}
-                            {item.response.patterns_activated.map((pat) => (
-                              <span key={pat} className="gpt-micro-pill is-subtle">
-                                {pat}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {item.response?.prediction && (
-                          <div className="gpt-ml-card">
-                            <div className="gpt-ml-head">
-                              <strong className="gpt-ml-stars">
-                                {item.response.prediction.stars}/5
-                              </strong>
-                              <div
-                                className="stars"
-                                aria-label={`${item.response.prediction.stars} de 5 estrellas`}
-                              >
-                                {STAR_VALUES.map((s) => (
-                                  <Icon
-                                    key={s}
-                                    name="star"
-                                    className={
-                                      s <= item.response!.prediction!.stars
-                                        ? 'filled-star'
-                                        : 'empty-star'
-                                    }
-                                  />
-                                ))}
-                              </div>
-                              <span className="gpt-muted">
-                                {percent(
-                                  item.response.prediction.probabilities[
-                                    item.response.prediction.stars
-                                  ],
-                                )}{' '}
-                                · {number(item.response.prediction.inference_ms, 2)} ms ·{' '}
-                                <code>{item.response.prediction.model_id}</code>
-                              </span>
-                            </div>
-                            <ProbabilityBars
-                              probabilities={item.response.prediction.probabilities}
-                              selected={item.response.prediction.stars}
-                            />
-                            {(item.response.dimensions || item.response.playbook) && (
-                              <div className="gpt-ml-tags">
-                                {item.response.dimensions && (
-                                  <>
-                                    <span
-                                      className={`gpt-micro-pill sentiment-${item.response.dimensions.sentimiento_global}`}
-                                    >
-                                      {item.response.dimensions.sentimiento_global}
-                                    </span>
-                                    {item.response.dimensions.dimensiones_detalle.map((d) => (
-                                      <span key={d.key} className="gpt-micro-pill">
-                                        {d.label}
-                                      </span>
-                                    ))}
-                                  </>
-                                )}
-                                {item.response.playbook?.cited_sections.map((sec) => (
-                                  <code key={sec} className="gpt-code-pill">
-                                    {sec}
-                                  </code>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="gpt-prose">
-                          <MarkdownMessage
-                            text={item.text}
-                            animate={idx === messages.length - 1}
-                          />
-                        </div>
-
-                        {item.response?.analytics && (
-                          <AnalyticsRenderer analytics={item.response.analytics} />
-                        )}
-
-                        {item.response?.playstore_search &&
-                          item.response.playstore_search.apps.length > 0 && (
-                            <div className="gpt-inline-strip">
-                              <span className="gpt-muted">
-                                Google Play ({item.response.playstore_search.count} resultados):
-                              </span>
-                              <div className="gpt-ml-tags">
-                                {item.response.playstore_search.apps.slice(0, 5).map((app) => (
-                                  <span key={app.package_id} className="gpt-micro-pill">
-                                    {app.title} (<code>{app.package_id}</code>)
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                        {item.response?.playstore_reviews && (
-                          <div className="gpt-inline-strip">
-                            <span className="gpt-micro-pill">
-                              {item.response.playstore_reviews.saved_to_catalog
-                                ? `Guardado en ${item.response.playstore_reviews.entity?.categoria_label ?? 'catálogo'}`
-                                : 'Google Play en vivo'}
-                            </span>
-                            <span className="gpt-micro-pill">
-                              Promedio IA: {item.response.playstore_reviews.average_predicted_stars ?? '—'}★
-                            </span>
-                            <span className="gpt-muted">
-                              {item.response.playstore_reviews.total_processed ??
-                                item.response.playstore_reviews.total_analyzed ??
-                                0}{' '}
-                              reseñas
-                            </span>
-                          </div>
-                        )}
-
-                        <div className="gpt-ai-footer">
-                          <button
-                            type="button"
-                            className="gpt-copy-btn"
-                            onClick={() => copyReply(item.id, item.text)}
-                          >
-                            {copiedId === item.id ? 'Copiado' : 'Copiar'}
-                          </button>
-
-                          {item.response?.trace && (
-                            <details className="gpt-trace-disclosure">
-                              <summary>
-                                Traza <code>{item.response.trace.run_id}</code> ·{' '}
-                                {item.response.trace.tool_calls_count}/
-                                {item.response.trace.max_tool_calls} tools ·{' '}
-                                {number(item.response.trace.total_ms, 0)} ms
-                              </summary>
-                              <div className="gpt-trace-body">
-                                <p>
-                                  <strong>Decisión:</strong>{' '}
-                                  {item.response.trace.decision_reason || '—'}
-                                </p>
-                                {item.response.trace.tool_calls.length > 0 && (
-                                  <pre className="gpt-trace-pre">
-                                    {JSON.stringify(item.response.trace.tool_calls, null, 2)}
-                                  </pre>
-                                )}
-                              </div>
-                            </details>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  ),
+                    </button>
+                  ))
                 )}
+              </div>
 
-                {pending && (
-                  <div className="gpt-thinking-row" role="status" aria-live="polite">
-                    <div className="gpt-ai-avatar is-pulsing" aria-hidden="true">
+              <div className="gpt-log-detail">
+                {selectedTrace ? (
+                  <>
+                    <div className="gpt-log-detail-head">
+                      <code>{selectedTrace.run_id}</code>
+                      <span className={`gpt-mini-status status-${selectedTrace.final_status}`}>
+                        {selectedTrace.final_status}
+                      </span>
+                    </div>
+                    <p className="gpt-log-reason">
+                      <strong>Decisión:</strong> {selectedTrace.decision_reason || '—'}
+                    </p>
+                    <div className="gpt-pattern-row">
+                      {selectedTrace.patterns_activated.map((p) => (
+                        <span key={p} className="gpt-micro-pill">
+                          {p}
+                        </span>
+                      ))}
+                    </div>
+                    <pre className="gpt-trace-pre">
+                      {JSON.stringify(selectedTrace, null, 2)}
+                    </pre>
+                  </>
+                ) : (
+                  <div className="gpt-sidebar-empty">
+                    Selecciona una ejecución para inspeccionar su traza.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : isEmptyChat ? (
+        <section className="gpt-empty-stage" aria-label="Nuevo chat de ReviewIQ">
+          <div className="gpt-empty-box">
+            <h1 className="gpt-empty-title">¿Por dónde empezamos?</h1>
+
+            {renderComposer(true)}
+
+            <div className="gpt-suggestions" aria-label="Sugerencias rápidas">
+              {SUGGESTIONS.map((sug) => (
+                <button
+                  key={sug.id}
+                  type="button"
+                  className="gpt-suggestion-row"
+                  disabled={pending}
+                  onClick={() => void submitPrompt(sug.prompt)}
+                >
+                  <span
+                    className="gpt-sug-icon"
+                    style={{ background: sug.color }}
+                    aria-hidden="true"
+                  />
+                  <span>{sug.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="gpt-chat-stage" aria-label="Conversación activa">
+          <div className="gpt-thread-scroll" aria-live="polite">
+            <div className="gpt-thread-column">
+              {messages.map((item, idx) =>
+                item.role === 'user' ? (
+                  <div key={item.id} className="gpt-row-user">
+                    <div className="gpt-user-bubble">{item.text}</div>
+                  </div>
+                ) : (
+                  <article key={item.id} className="gpt-row-assistant">
+                    <div className="gpt-ai-avatar" aria-hidden="true">
                       <span>IQ</span>
                     </div>
-                    <div className="gpt-thinking-text">
-                      <span>{STAGE_TEXT[activeStage] ?? STAGE_TEXT[1]}</span>
-                      <code>{elapsedSec.toFixed(1)}s</code>
+
+                    <div className="gpt-ai-content">
+                      {item.response && (
+                        <div className="gpt-ai-meta">
+                          {item.response.route && (
+                            <span className="gpt-micro-pill">
+                              {ROUTE_LABELS[item.response.route] ?? item.response.route}
+                            </span>
+                          )}
+                          {item.response.patterns_activated.map((pat) => (
+                            <span key={pat} className="gpt-micro-pill is-subtle">
+                              {pat}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {item.response?.prediction && (
+                        <div className="gpt-ml-card">
+                          <div className="gpt-ml-head">
+                            <strong className="gpt-ml-stars">
+                              {item.response.prediction.stars}/5
+                            </strong>
+                            <div
+                              className="stars"
+                              aria-label={`${item.response.prediction.stars} de 5 estrellas`}
+                            >
+                              {STAR_VALUES.map((s) => (
+                                <Icon
+                                  key={s}
+                                  name="star"
+                                  className={
+                                    s <= item.response!.prediction!.stars
+                                      ? 'filled-star'
+                                      : 'empty-star'
+                                  }
+                                />
+                              ))}
+                            </div>
+                            <span className="gpt-muted">
+                              {percent(
+                                item.response.prediction.probabilities[
+                                  item.response.prediction.stars
+                                ],
+                              )}{' '}
+                              · {number(item.response.prediction.inference_ms, 2)} ms ·{' '}
+                              <code>{item.response.prediction.model_id}</code>
+                            </span>
+                          </div>
+                          <ProbabilityBars
+                            probabilities={item.response.prediction.probabilities}
+                            selected={item.response.prediction.stars}
+                          />
+                          {(item.response.dimensions || item.response.playbook) && (
+                            <div className="gpt-ml-tags">
+                              {item.response.dimensions && (
+                                <>
+                                  <span
+                                    className={`gpt-micro-pill sentiment-${item.response.dimensions.sentimiento_global}`}
+                                  >
+                                    {item.response.dimensions.sentimiento_global}
+                                  </span>
+                                  {item.response.dimensions.dimensiones_detalle.map((d) => (
+                                    <span key={d.key} className="gpt-micro-pill">
+                                      {d.label}
+                                    </span>
+                                  ))}
+                                </>
+                              )}
+                              {item.response.playbook?.cited_sections.map((sec) => (
+                                <code key={sec} className="gpt-code-pill">
+                                  {sec}
+                                </code>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="gpt-prose">
+                        <MarkdownMessage
+                          text={item.text}
+                          animate={idx === messages.length - 1}
+                        />
+                      </div>
+
+                      {item.response?.analytics && (
+                        <AnalyticsRenderer analytics={item.response.analytics} />
+                      )}
+
+                      {item.response?.playstore_search &&
+                        item.response.playstore_search.apps.length > 0 && (
+                          <div className="gpt-inline-strip">
+                            <span className="gpt-muted">
+                              Google Play ({item.response.playstore_search.count} resultados):
+                            </span>
+                            <div className="gpt-ml-tags">
+                              {item.response.playstore_search.apps.slice(0, 5).map((app) => (
+                                <span key={app.package_id} className="gpt-micro-pill">
+                                  {app.title} (<code>{app.package_id}</code>)
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                      {item.response?.playstore_reviews && (
+                        <div className="gpt-inline-strip">
+                          <span className="gpt-micro-pill">
+                            {item.response.playstore_reviews.saved_to_catalog
+                              ? `Guardado en ${item.response.playstore_reviews.entity?.categoria_label ?? 'catálogo'}`
+                              : 'Google Play en vivo'}
+                          </span>
+                          <span className="gpt-micro-pill">
+                            Promedio IA: {item.response.playstore_reviews.average_predicted_stars ?? '—'}★
+                          </span>
+                          <span className="gpt-muted">
+                            {item.response.playstore_reviews.total_processed ??
+                              item.response.playstore_reviews.total_analyzed ??
+                              0}{' '}
+                            reseñas
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="gpt-ai-footer">
+                        <button
+                          type="button"
+                          className="gpt-copy-btn"
+                          onClick={() => copyReply(item.id, item.text)}
+                        >
+                          {copiedId === item.id ? 'Copiado' : 'Copiar'}
+                        </button>
+
+                        {item.response?.trace && (
+                          <details className="gpt-trace-disclosure">
+                            <summary>
+                              Traza <code>{item.response.trace.run_id}</code> ·{' '}
+                              {item.response.trace.tool_calls_count}/
+                              {item.response.trace.max_tool_calls} tools ·{' '}
+                              {number(item.response.trace.total_ms, 0)} ms
+                            </summary>
+                            <div className="gpt-trace-body">
+                              <p>
+                                <strong>Decisión:</strong>{' '}
+                                {item.response.trace.decision_reason || '—'}
+                              </p>
+                              {item.response.trace.tool_calls.length > 0 && (
+                                <pre className="gpt-trace-pre">
+                                  {JSON.stringify(item.response.trace.tool_calls, null, 2)}
+                                </pre>
+                              )}
+                            </div>
+                          </details>
+                        )}
+                      </div>
                     </div>
+                  </article>
+                ),
+              )}
+
+              {pending && (
+                <div className="gpt-thinking-row" role="status" aria-live="polite">
+                  <div className="gpt-ai-avatar is-pulsing" aria-hidden="true">
+                    <span>IQ</span>
                   </div>
-                )}
-
-                {error && (
-                  <div className="gpt-error-box" role="alert">
-                    {error}
+                  <div className="gpt-thinking-text">
+                    <span>{STAGE_TEXT[activeStage] ?? STAGE_TEXT[1]}</span>
+                    <code>{elapsedSec.toFixed(1)}s</code>
                   </div>
-                )}
+                </div>
+              )}
 
-                <div ref={threadEndRef} />
-              </div>
-            </div>
+              {error && (
+                <div className="gpt-error-box" role="alert">
+                  {error}
+                </div>
+              )}
 
-            <div className="gpt-dock-footer">
-              {renderComposer(false)}
-              <p className="gpt-disclaimer">
-                ReviewIQ-Agent predice estrellas con su clasificador ML real y puede cometer errores en síntesis. Verifica las métricas y trazas.
-              </p>
+              <div ref={threadEndRef} />
             </div>
-          </section>
-        )}
-      </div>
+          </div>
+
+          <div className="gpt-dock-footer">
+            {renderComposer(false)}
+            <p className="gpt-disclaimer">
+              ReviewIQ-Agent predice estrellas con su clasificador ML real y puede cometer errores en síntesis. Verifica las métricas y trazas.
+            </p>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

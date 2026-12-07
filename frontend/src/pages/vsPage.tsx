@@ -171,7 +171,7 @@ export function VersusPage() {
         </div>
 
         {error && (
-          <div style={{ marginTop: '16px', padding: '10px', background: '#fdf0ef', color: 'var(--error)', borderRadius: '6px', fontSize: '13px', textAlign: 'center' }}>
+          <div style={{ marginTop: '16px', padding: '10px', background: 'rgba(239, 68, 68, 0.14)', color: '#fca5a5', borderRadius: '10px', fontSize: '13px', textAlign: 'center' }}>
             {error}
           </div>
         )}
@@ -265,7 +265,7 @@ export function VersusPage() {
                       fontWeight: 700,
                       padding: '3px 10px',
                       borderRadius: '4px',
-                      background: item.ganador === 'Empate' ? '#e9ece5' : 'var(--accent-soft)',
+                      background: item.ganador === 'Empate' ? '#2a2a2a' : 'rgba(255, 255, 255, 0.1)',
                       color: item.ganador === 'Empate' ? 'var(--muted)' : 'var(--accent)',
                     }}
                   >
@@ -283,7 +283,7 @@ export function VersusPage() {
                         {item.entidad1.porcentaje.toFixed(1)}%
                       </span>
                     </div>
-                    <div style={{ height: '7px', background: '#e0e5dc', borderRadius: '4px', overflow: 'hidden' }}>
+                    <div style={{ height: '7px', background: '#2d2d2d', borderRadius: '4px', overflow: 'hidden' }}>
                       <div
                         style={{
                           height: '100%',
@@ -303,7 +303,7 @@ export function VersusPage() {
                         {item.entidad2.porcentaje.toFixed(1)}%
                       </span>
                     </div>
-                    <div style={{ height: '7px', background: '#e0e5dc', borderRadius: '4px', overflow: 'hidden' }}>
+                    <div style={{ height: '7px', background: '#2d2d2d', borderRadius: '4px', overflow: 'hidden' }}>
                       <div
                         style={{
                           height: '100%',
