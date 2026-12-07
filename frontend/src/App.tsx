@@ -237,7 +237,7 @@ function App() {
 
         {/* Área de Contenido */}
         <main
-          className={`liquid-main ${page === 'welcome' ? 'is-welcome' : ''}`}
+          className={`liquid-main ${page === 'welcome' ? 'is-welcome' : ''} ${page === 'agente' ? 'is-agent-shell' : ''}`}
           id="main-content"
           tabIndex={-1}
         >
