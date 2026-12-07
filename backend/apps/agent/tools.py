@@ -7,6 +7,7 @@ de entidades registradas y el playbook operativo comercial.
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -16,8 +17,15 @@ from backend.api.exceptions import ModelBusy, ModelUnavailable
 from backend.api.service import model_service
 from backend.apps.agent.playbook import lookup_playbook
 from backend.apps.reviewiq.dimensions import calcular_semaforo_entidad, puntuar_dimensiones
+from backend.apps.reviewiq.intelligence.comparison import compare_entities
+from backend.apps.reviewiq.intelligence.contracts import IntelligenceDomainError
+from backend.apps.reviewiq.intelligence.evolution import get_reputation_evolution
+from backend.apps.reviewiq.intelligence.improvement import build_improvement_evidence
+from backend.apps.reviewiq.intelligence.recurring_issues import detect_recurring_issues
 from backend.apps.reviewiq.models import ComentarioCrudo, DiagnosticoIQ, Entidad
 from backend.apps.reviewiq.scraper import mapear_categoria_playstore, sincronizar_app_playstore
+
+PACKAGE_ID_RE = re.compile(r'^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$')
 
 VALID_DIMENSIONS = {
     'atencion_cliente',
@@ -261,6 +269,185 @@ TOOL_SCHEMAS: dict[str, dict[str, Any]] = {
             },
         },
     },
+    'compare_entity_reputation': {
+        'type': 'function',
+        'function': {
+            'name': 'compare_entity_reputation',
+            'description': (
+                'Compara la reputación comercial entre 2 y 4 entidades/competidores registrados '
+                'en el catálogo de ReviewIQ sobre una misma cohorte analítica y rango de fechas, '
+                'calculando estrellas promedio, tasa negativa, puntajes por dimensión (0-100 o null sin menciones) '
+                'y brechas entre entidades.'
+            ),
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'entities': {
+                        'type': 'array',
+                        'items': {'type': 'string'},
+                        'minItems': 2,
+                        'maxItems': 4,
+                        'description': 'Lista de 2 a 4 nombres o UUIDs de entidades del catálogo a comparar.',
+                    },
+                    'start_date': {
+                        'type': 'string',
+                        'description': 'Fecha inicial inclusiva en formato YYYY-MM-DD (opcional; por defecto últimos 90 días).',
+                    },
+                    'end_date': {
+                        'type': 'string',
+                        'description': 'Fecha final exclusiva/inclusiva en formato YYYY-MM-DD (opcional; por defecto hoy).',
+                    },
+                    'dimensions': {
+                        'type': 'array',
+                        'items': {'type': 'string', 'enum': sorted(VALID_DIMENSIONS)},
+                        'description': 'Subconjunto opcional de dimensiones a comparar.',
+                    },
+                    'date_basis': {
+                        'type': 'string',
+                        'enum': ['publication', 'capture'],
+                        'description': 'Base temporal: publication (por defecto) o capture.',
+                    },
+                },
+                'required': ['entities'],
+                'additionalProperties': False,
+            },
+        },
+    },
+    'build_improvement_evidence': {
+        'type': 'function',
+        'function': {
+            'name': 'build_improvement_evidence',
+            'description': (
+                'Construye la evidencia cuantitativa priorizada para un plan de mejora comercial de una entidad '
+                'del catálogo: combina problemas recurrentes, severidad por dimensión, priority_score '
+                '(100 * frecuencia * severidad), protocolos aplicables del playbook e indicadores con línea base.'
+            ),
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'entity': {
+                        'type': 'string',
+                        'description': 'Nombre o UUID de la entidad registrada en el catálogo.',
+                    },
+                    'start_date': {
+                        'type': 'string',
+                        'description': 'Fecha inicial YYYY-MM-DD (opcional).',
+                    },
+                    'end_date': {
+                        'type': 'string',
+                        'description': 'Fecha final YYYY-MM-DD (opcional).',
+                    },
+                    'dimensions': {
+                        'type': 'array',
+                        'items': {'type': 'string', 'enum': sorted(VALID_DIMENSIONS)},
+                        'description': 'Dimensiones a priorizar (opcional; por defecto las 5).',
+                    },
+                    'goal': {
+                        'type': 'string',
+                        'description': 'Objetivo comercial opcional del usuario (ej. reducir reclamos de envíos).',
+                    },
+                    'date_basis': {
+                        'type': 'string',
+                        'enum': ['publication', 'capture'],
+                        'description': 'Base temporal: publication o capture.',
+                    },
+                },
+                'required': ['entity'],
+                'additionalProperties': False,
+            },
+        },
+    },
+    'detect_recurring_issues': {
+        'type': 'function',
+        'function': {
+            'name': 'detect_recurring_issues',
+            'description': (
+                'Detecta problemas y quejas recurrentes en reseñas negativas (1-2★) de una entidad '
+                'del catálogo mediante TF-IDF (n-gramas 1-2) y clustering aglomerativo determinista, '
+                'devolviendo grupos ordenados por frecuencia, términos representativos y reseñas de evidencia.'
+            ),
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'entity': {
+                        'type': 'string',
+                        'description': 'Nombre o UUID de la entidad registrada en el catálogo.',
+                    },
+                    'start_date': {
+                        'type': 'string',
+                        'description': 'Fecha inicial YYYY-MM-DD (opcional).',
+                    },
+                    'end_date': {
+                        'type': 'string',
+                        'description': 'Fecha final YYYY-MM-DD (opcional).',
+                    },
+                    'dimensions': {
+                        'type': 'array',
+                        'items': {'type': 'string', 'enum': sorted(VALID_DIMENSIONS)},
+                        'description': 'Dimensiones a inspeccionar (opcional).',
+                    },
+                    'min_occurrences': {
+                        'type': 'integer',
+                        'minimum': 2,
+                        'maximum': 20,
+                        'description': 'Mínimo de reseñas para formar un grupo recurrente (por defecto 3).',
+                    },
+                    'date_basis': {
+                        'type': 'string',
+                        'enum': ['publication', 'capture'],
+                        'description': 'Base temporal: publication o capture.',
+                    },
+                },
+                'required': ['entity'],
+                'additionalProperties': False,
+            },
+        },
+    },
+    'get_reputation_evolution': {
+        'type': 'function',
+        'function': {
+            'name': 'get_reputation_evolution',
+            'description': (
+                'Calcula la serie temporal real de reputación de una entidad del catálogo '
+                'con granularidad semanal (week) o mensual (month), preservando periodos vacíos como null '
+                'sin interpolación, con variaciones por periodo y tendencia global.'
+            ),
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'entity': {
+                        'type': 'string',
+                        'description': 'Nombre o UUID de la entidad registrada en el catálogo.',
+                    },
+                    'start_date': {
+                        'type': 'string',
+                        'description': 'Fecha inicial YYYY-MM-DD (opcional).',
+                    },
+                    'end_date': {
+                        'type': 'string',
+                        'description': 'Fecha final YYYY-MM-DD (opcional).',
+                    },
+                    'granularity': {
+                        'type': 'string',
+                        'enum': ['week', 'month'],
+                        'description': 'Granularidad temporal: week o month (por defecto month).',
+                    },
+                    'dimensions': {
+                        'type': 'array',
+                        'items': {'type': 'string', 'enum': sorted(VALID_DIMENSIONS)},
+                        'description': 'Dimensiones a incluir en la serie temporal (opcional).',
+                    },
+                    'date_basis': {
+                        'type': 'string',
+                        'enum': ['publication', 'capture'],
+                        'description': 'Base temporal: publication o capture.',
+                    },
+                },
+                'required': ['entity'],
+                'additionalProperties': False,
+            },
+        },
+    },
 }
 
 
@@ -431,8 +618,28 @@ def tool_get_model_metrics(prediction_service=None) -> dict[str, Any]:
     }
 
 
+def _resolve_single_catalog_entity(query: str) -> tuple[Entidad | None, list[dict[str, str]]]:
+    """Resuelve una entidad sin silenciar ambigüedades: exacto primero, luego icontains único."""
+    exact = list(Entidad.objects.filter(nombre__iexact=query))
+    if len(exact) == 1:
+        return exact[0], []
+    ext = list(Entidad.objects.filter(identificador_externo__iexact=query))
+    if len(ext) == 1:
+        return ext[0], []
+    partial = list(Entidad.objects.filter(nombre__icontains=query).order_by('nombre')[:10])
+    if len(partial) == 1:
+        return partial[0], []
+    if len(partial) > 1:
+        candidates = [
+            {'id': str(e.id), 'nombre': e.nombre, 'categoria': e.get_categoria_display()}
+            for e in partial
+        ]
+        return None, candidates
+    return None, []
+
+
 def tool_get_entity_reputation(entity_name: Any = '') -> dict[str, Any]:
-    """Tool para consultar reputación y semáforo 5D de entidades en BD."""
+    """Tool para consultar reputación y semáforo 5D de entidades en BD (CU-23)."""
     if entity_name is None:
         entity_name = ''
     if not isinstance(entity_name, str):
@@ -453,7 +660,18 @@ def tool_get_entity_reputation(entity_name: Any = '') -> dict[str, Any]:
             'message': 'Se devolvió el listado de entidades registradas en el catálogo.',
         }
 
-    matched = Entidad.objects.filter(nombre__icontains=query).first()
+    matched, candidates = _resolve_single_catalog_entity(query)
+    if candidates:
+        return {
+            'found': False,
+            'ambiguous': True,
+            'queried_name': query,
+            'candidates': candidates,
+            'message': (
+                f"El término '{query}' coincide con múltiples entidades registradas. "
+                'Por favor especifica cuál deseas consultar.'
+            ),
+        }
     if matched is None:
         return {
             'found': False,
@@ -537,6 +755,11 @@ def tool_fetch_and_analyze_playstore_reviews(
     if not isinstance(package_id, str) or not package_id.strip():
         raise ToolValidationError('El argumento "package_id" es obligatorio (ej. com.whatsapp).')
     pkg = package_id.strip()[:180]
+    if not PACKAGE_ID_RE.match(pkg):
+        raise ToolValidationError(
+            f"El package_id '{pkg}' no tiene formato válido de Google Play (ej. com.supercell.clashroyale). "
+            'No se permiten URLs ni espacios.'
+        )
     try:
         n_count = max(1, min(int(count or 10), 30))
     except (TypeError, ValueError):
@@ -586,6 +809,12 @@ def tool_fetch_and_analyze_playstore_reviews(
                 'categoria_label': entidad.get_categoria_display(),
             },
             'total_processed': synced['total_procesadas'],
+            'requested_count': n_count,
+            'fetched_count': synced.get('fetched_count', synced['total_procesadas']),
+            'analyzed_count': synced['total_procesadas'],
+            'saved_count': synced.get('saved_count', synced['total_procesadas']),
+            'already_exists_count': synced.get('already_exists_count', 0),
+            'model_id': synced.get('model_id'),
             'average_predicted_stars': synced['calificacion_promedio'],
             'semaforo': synced['semaforo'],
             'sample_reviews': samples,
@@ -641,6 +870,12 @@ def tool_fetch_and_analyze_playstore_reviews(
         'package_id': pkg,
         'app_title': app_title,
         'inferred_category': inferred_cat,
+        'requested_count': n_count,
+        'fetched_count': len(raw_reviews),
+        'analyzed_count': len(samples),
+        'saved_count': 0,
+        'already_exists_count': 0,
+        'model_id': str(preds[0].get('model_id')) if preds else None,
         'total_analyzed': len(samples),
         'average_predicted_stars': round(stars_sum / len(samples), 2),
         'sample_reviews': samples[:10],
@@ -657,7 +892,19 @@ def tool_get_entity_reviews_from_catalog(entity_name: Any, limit: Any = 10) -> d
     except (TypeError, ValueError):
         n_limit = 10
 
-    matched = Entidad.objects.filter(nombre__icontains=query).first()
+    matched, candidates = _resolve_single_catalog_entity(query)
+    if candidates:
+        return {
+            'found': False,
+            'ambiguous': True,
+            'queried_name': query,
+            'candidates': candidates,
+            'message': (
+                f"El término '{query}' coincide con varias entidades del catálogo. "
+                'Por favor especifica cuál deseas inspeccionar.'
+            ),
+            'reviews': [],
+        }
     if matched is None:
         return {
             'found': False,
@@ -685,6 +932,119 @@ def tool_get_entity_reviews_from_catalog(entity_name: Any, limit: Any = 10) -> d
         'count': len(items),
         'reviews': items,
     }
+
+
+_CLARIFICATION_ERROR_CODES = {
+    'ambiguous_entity',
+    'entity_not_found',
+    'insufficient_entities',
+    'duplicate_entity',
+}
+
+
+def _execute_intelligence_service(fn, *args, **kwargs) -> dict[str, Any]:
+    """Ejecuta un servicio de inteligencia de dominio traduciendo errores a contratos del agente."""
+    try:
+        return fn(*args, **kwargs)
+    except IntelligenceDomainError as exc:
+        if exc.code in _CLARIFICATION_ERROR_CODES:
+            return {
+                'clarification_required': True,
+                'error_code': exc.code,
+                'message': str(exc),
+                'details': exc.details,
+            }
+        raise ToolValidationError(str(exc)) from exc
+
+
+def tool_compare_entity_reputation(
+    entities: Any,
+    start_date: Any = None,
+    end_date: Any = None,
+    dimensions: Any = None,
+    date_basis: Any = 'publication',
+) -> dict[str, Any]:
+    """Tool CU-26: compara reputación de 2 a 4 entidades sobre la misma cohorte analítica."""
+    if not isinstance(entities, list) or not all(isinstance(e, str) for e in entities):
+        raise ToolValidationError('El argumento "entities" debe ser una lista de nombres o UUIDs de entidades.')
+    return _execute_intelligence_service(
+        compare_entities,
+        entities,
+        start_date=start_date,
+        end_date=end_date,
+        dimensions=dimensions,
+        date_basis=date_basis or 'publication',
+    )
+
+
+def tool_build_improvement_evidence(
+    entity: Any,
+    start_date: Any = None,
+    end_date: Any = None,
+    dimensions: Any = None,
+    goal: Any = None,
+    date_basis: Any = 'publication',
+) -> dict[str, Any]:
+    """Tool CU-27: construye evidencia priorizada para un plan de mejora comercial."""
+    if not isinstance(entity, str) or not entity.strip():
+        raise ToolValidationError('El argumento "entity" es obligatorio.')
+    return _execute_intelligence_service(
+        build_improvement_evidence,
+        entity,
+        start_date=start_date,
+        end_date=end_date,
+        dimensions=dimensions,
+        goal=goal,
+        date_basis=date_basis or 'publication',
+    )
+
+
+def tool_detect_recurring_issues(
+    entity: Any,
+    start_date: Any = None,
+    end_date: Any = None,
+    dimensions: Any = None,
+    min_occurrences: Any = 3,
+    date_basis: Any = 'publication',
+) -> dict[str, Any]:
+    """Tool CU-28: detecta problemas recurrentes con TF-IDF + clustering determinista."""
+    if not isinstance(entity, str) or not entity.strip():
+        raise ToolValidationError('El argumento "entity" es obligatorio.')
+    try:
+        min_occ = max(2, min(int(min_occurrences or 3), 20))
+    except (TypeError, ValueError) as exc:
+        raise ToolValidationError('El argumento "min_occurrences" debe ser un entero entre 2 y 20.') from exc
+    return _execute_intelligence_service(
+        detect_recurring_issues,
+        entity,
+        start_date=start_date,
+        end_date=end_date,
+        dimensions=dimensions,
+        min_occurrences=min_occ,
+        date_basis=date_basis or 'publication',
+    )
+
+
+def tool_get_reputation_evolution(
+    entity: Any,
+    start_date: Any = None,
+    end_date: Any = None,
+    granularity: Any = 'month',
+    dimensions: Any = None,
+    date_basis: Any = 'publication',
+) -> dict[str, Any]:
+    """Tool CU-29: calcula la evolución temporal semanal o mensual de reputación."""
+    if not isinstance(entity, str) or not entity.strip():
+        raise ToolValidationError('El argumento "entity" es obligatorio.')
+    return _execute_intelligence_service(
+        get_reputation_evolution,
+        entity,
+        start_date=start_date,
+        end_date=end_date,
+        granularity=granularity or 'month',
+        dimensions=dimensions,
+        date_basis=date_basis or 'publication',
+    )
 
 
 def execute_tool(
@@ -730,6 +1090,41 @@ def execute_tool(
         return tool_get_entity_reviews_from_catalog(
             arguments.get('entity_name'),
             arguments.get('limit', 10),
+        )
+    if name == 'compare_entity_reputation':
+        return tool_compare_entity_reputation(
+            arguments.get('entities'),
+            start_date=arguments.get('start_date'),
+            end_date=arguments.get('end_date'),
+            dimensions=arguments.get('dimensions'),
+            date_basis=arguments.get('date_basis', 'publication'),
+        )
+    if name == 'build_improvement_evidence':
+        return tool_build_improvement_evidence(
+            arguments.get('entity'),
+            start_date=arguments.get('start_date'),
+            end_date=arguments.get('end_date'),
+            dimensions=arguments.get('dimensions'),
+            goal=arguments.get('goal'),
+            date_basis=arguments.get('date_basis', 'publication'),
+        )
+    if name == 'detect_recurring_issues':
+        return tool_detect_recurring_issues(
+            arguments.get('entity'),
+            start_date=arguments.get('start_date'),
+            end_date=arguments.get('end_date'),
+            dimensions=arguments.get('dimensions'),
+            min_occurrences=arguments.get('min_occurrences', 3),
+            date_basis=arguments.get('date_basis', 'publication'),
+        )
+    if name == 'get_reputation_evolution':
+        return tool_get_reputation_evolution(
+            arguments.get('entity'),
+            start_date=arguments.get('start_date'),
+            end_date=arguments.get('end_date'),
+            granularity=arguments.get('granularity', 'month'),
+            dimensions=arguments.get('dimensions'),
+            date_basis=arguments.get('date_basis', 'publication'),
         )
 
     raise ToolValidationError(f"Herramienta desconocida: '{name}'.")

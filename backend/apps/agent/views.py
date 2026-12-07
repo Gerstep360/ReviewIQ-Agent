@@ -8,8 +8,8 @@ from rest_framework.views import APIView
 
 from backend.api.serializers import ErrorSerializer
 from backend.api.service import model_service
+from backend.apps.agent.audit_service import query_agent_logs
 from backend.apps.agent.llm_client import NvidiaLLMClient
-from backend.apps.agent.logger import read_recent_logs
 from backend.apps.agent.orchestrator import ReviewIQAgent
 from backend.apps.agent.serializers import (
     AgentHealthSerializer,
@@ -105,5 +105,14 @@ class AgentLogsView(APIView):
             limit = max(1, min(int(request.query_params.get('limit', 15)), 50))
         except ValueError:
             limit = 15
-        logs = read_recent_logs(limit=limit)
-        return Response({'count': len(logs), 'logs': logs}, status=http_status.HTTP_200_OK)
+        route = (request.query_params.get('route') or '').strip() or None
+        status_filter = (request.query_params.get('status') or '').strip() or None
+        run_id = (request.query_params.get('run_id') or '').strip() or None
+        try:
+            payload = query_agent_logs(limit=limit, route=route, status=status_filter, run_id=run_id)
+        except RuntimeError as exc:
+            return Response(
+                {'error': {'code': 'audit_read_error', 'message': str(exc)}},
+                status=http_status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        return Response(payload, status=http_status.HTTP_200_OK)

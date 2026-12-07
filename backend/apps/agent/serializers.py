@@ -47,6 +47,7 @@ class AgentRunResponseSerializer(serializers.Serializer):
     playstore_search = serializers.JSONField(allow_null=True, required=False)
     playstore_reviews = serializers.JSONField(allow_null=True, required=False)
     catalog_reviews = serializers.JSONField(allow_null=True, required=False)
+    analytics = serializers.JSONField(allow_null=True, required=False)
     trace = serializers.JSONField()
 
 

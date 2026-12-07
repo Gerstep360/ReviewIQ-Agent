@@ -37,6 +37,7 @@ class AgentTrace:
         self.llm_calls: list[dict[str, Any]] = []
         self.tool_calls: list[dict[str, Any]] = []
         self.errors: list[dict[str, Any]] = []
+        self.analytics_meta: dict[str, Any] | None = None
         self.final_status: str = 'in_progress'
 
     def add_pattern(self, pattern_name: str) -> None:
@@ -78,6 +79,22 @@ class AgentTrace:
             'message': message,
         })
 
+    def record_analytics_meta(self, analytics: dict[str, Any] | None) -> None:
+        if not isinstance(analytics, dict):
+            return
+        prov = analytics.get('provenance') or {}
+        qual = analytics.get('quality') or {}
+        self.analytics_meta = {
+            'kind': analytics.get('kind'),
+            'status': analytics.get('status'),
+            'model_id': prov.get('model_id'),
+            'dimension_version': prov.get('dimension_version'),
+            'sample_hash': prov.get('sample_hash'),
+            'n_used': qual.get('n_used'),
+            'n_eligible': qual.get('n_eligible'),
+            'n_total': qual.get('n_total'),
+        }
+
     def finalize(self, status: str, persist: bool = True) -> dict[str, Any]:
         self.final_status = status
         total_ms = round((time.perf_counter() - self._started) * 1000, 2)
@@ -93,6 +110,7 @@ class AgentTrace:
             'tool_calls_count': len(self.tool_calls),
             'max_tool_calls': self.max_tool_calls,
             'errors': self.errors,
+            'analytics_meta': self.analytics_meta,
             'final_status': self.final_status,
             'total_ms': total_ms,
         }
