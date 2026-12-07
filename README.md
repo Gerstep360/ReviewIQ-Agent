@@ -7,10 +7,25 @@
 
 **ReviewIQ-Agent** integra un agente de inteligencia artificial directamente dentro de la aplicación web de **ReviewIQ** (Django/DRF + React/TypeScript + scikit-learn). El agente cuenta con **memoria de contexto multi-turno**, comandos rápidos con `/` y menciones explícitas a herramientas con `@`, análisis en vivo de Google Play Store y diagnóstico de reseñas comerciales aprovechando como herramienta real el **clasificador ML clásico mejorado** (`OrdinalLogisticRegression` + TF-IDF híbrido Word (1,3) + Char_wb (3,5), modelo `reviewiq-cf7664b1af02185f`: **Macro-F1 `0.5449`**, **Accuracy `54.38%`**, **MAE `0.5456★`**, **acierto ±1★ `92.70%`**, latencia p50 `3.88 ms` en `test.jsonl`).
 
-### Patrones agénticos implementados
-1. **Patrón 7 · Router y especialistas** (`backend/apps/agent/orchestrator.py`): clasifica la intención y suficiencia en 9 rutas (`review_diagnosis`, `reputation_consult`, `playstore_ops`, `competitor_comparison`, `improvement_plan`, `recurring_issues`, `reputation_evolution`, `need_more_info` y `out_of_scope`), derivando a especialistas con listas blancas estrictas de herramientas.
-2. **Patrón 1 · Tool use acotado** (`backend/apps/agent/tools.py`): ejecuta hasta **12 herramientas validadas** (`predict_review_stars`, `analyze_review_dimensions`, `retrieve_response_playbook`, `get_model_metrics`, `get_entity_reputation`, `get_entity_reviews_from_catalog`, `search_playstore_apps`, `fetch_and_analyze_playstore_reviews`, `compare_entity_reputation`, `build_improvement_evidence`, `detect_recurring_issues`, `get_reputation_evolution`) bajo un límite máximo `AGENT_MAX_TOOL_CALLS=4` y desambiguación explícita de entidades.
-3. **Patrón 4 · Prompt chaining** (`backend/apps/agent/orchestrator.py`): encadena la salida del router, el historial conversacional y los resultados reales de las herramientas (más el contrato tipado `analytics` para CU-26..CU-29) hacia una llamada final de síntesis natural y verificable.
+### Patrones agénticos implementados, flujo y justificación
+
+```mermaid
+flowchart LR
+    U["Usuario (#/agente · SSE)"] --> R["Patrón 7 · Router y especialistas<br/>(nemotron-3.5-bolt-e4b · T=0.0)"]
+    R -->|need_more_info / out_of_scope| D["Respuesta directa (0 tools)"]
+    R -->|Ruta especialista autorizada| T["Patrón 1 · Tool use (máx. 4 tools)<br/>ML 1er Parcial · Play Store · Intelligence"]
+    T -->|ModelUnavailable| E["HTTP 503 · prediction_error<br/>+ traza en agent_runs.jsonl"]
+    T -->|Evidencia verificada| C["Patrón 4 · Prompt chaining<br/>(nemotron-3.5-lightning-30b-a3b)"]
+    C --> OUT["Respuesta + Tarjeta ML/Analítica + Traza"]
+```
+
+En **ReviewIQ-Agent** se evaluaron los nueve patrones estudiados y se integraron **tres patrones complementarios dentro del mismo flujo de ejecución**:
+
+| Patrón elegido | Dónde interviene | Justificación técnica frente a alternativas |
+|---|---|---|
+| **Patrón 7 · Router y especialistas** | `orchestrator.py` (`_route_request`, `ROUTE_ALLOWED_TOOLS`) | Separa 9 intenciones distintas (incluyendo consultas naturales de apps en Play Store), evita gastar herramientas en peticiones incompletas o fuera de alcance (`0 tools`) y aplica mínimo privilegio por especialista. |
+| **Patrón 1 · Tool use** | `orchestrator.py` (`_run_tool_loop`) y `tools.py` (12 tools) | Garantiza que las estrellas 1–5★, métricas, búsquedas en Play Store y cálculos de inteligencia comercial provengan de código determinista y del clasificador clásico real, nunca inventados por el LLM (descarta *CodeAct* por seguridad y *ReAct* abierto por latencia/costo). |
+| **Patrón 4 · Prompt chaining** | `orchestrator.py` (`_synthesize_response`, `SYNTHESIS_PROMPTS`) | Encadena la salida estructurada del Router, el historial (máx. 8 turnos) y la evidencia real de las herramientas hacia la síntesis final, mitigando *prompt-injection* y asegurando citas `SEC-*`. |
 
 ### Casos de uso consolidados del agente (CU-21 a CU-29)
 
@@ -31,6 +46,7 @@
 | Método y ruta | Función |
 |---|---|
 | `POST /api/v1/agent/run/` | Ejecuta ReviewIQ-Agent con entrada validada, historial opcional y traza estructurada |
+| `POST /api/v1/agent/run/stream/` | Ejecuta ReviewIQ-Agent con streaming SSE en tiempo real (pensando, tools y tokens) |
 | `GET /api/v1/agent/health/` | Verifica configuración de NVIDIA NIM, modelo activo, límite de tools y estado del predictor |
 | `GET /api/v1/agent/logs/` | Devuelve las últimas ejecuciones persistidas en `logs/agent_runs.jsonl` |
 
@@ -70,7 +86,7 @@ npm run dev
 ### Reproducir pruebas automatizadas y evidencias en vivo
 
 ```powershell
-# 1. Suite completa de backend (60 pruebas: ML/NLP/API + agente + inteligencia comercial CU-26..CU-29)
+# 1. Suite completa de backend (62 pruebas: ML/NLP/API + agente + inteligencia comercial CU-26..CU-29)
 .\venv\Scripts\python.exe manage.py test tests -v 2
 
 # 2. Ejecución reproducible en vivo de los 5 casos obligatorios contra NVIDIA NIM + clasificador real
@@ -82,16 +98,29 @@ npm run dev
 # 4. Backfill controlado de procedencia analítica sobre diagnósticos heredados
 .\venv\Scripts\python.exe manage.py reanalyze_reviews --dry-run
 
-# 5. Pruebas unitarias y build de producción de la interfaz React (12 pruebas Vitest)
+# 5. Pruebas unitarias y build de producción de la interfaz React (13 pruebas Vitest)
 cd frontend
 npx vitest run
 npm run build
 ```
 
-### Documentación del Proyecto Final
-- **Informe técnico integral (arquitectura, patrones, matriz de pruebas CU-21..CU-29 y declaración de IA):** [`INFORME_TECNICO.md`](INFORME_TECNICO.md)
+> En la interfaz web (`#/agente`), el botón **`+` → `Pruebas reproducibles`** incluye accesos directos para `C1`..`C4`, `CU-24` y `CU-26`..`CU-29`, además de la **card tutorial `C5`** con los pasos reales para ocultar temporalmente `ml/artifacts/full/pipeline.joblib`, reiniciar el backend y verificar un fallo auténtico HTTP 503 (`model_unavailable`) sin simulaciones en la API.
+
+### Matriz de pruebas reproducibles (5 casos obligatorios en vivo)
+
+| Caso | Escenario del enunciado | `run_id` real | Resultado observado | Estado |
+|---|---|---|---|---|
+| **CASO-1** | Solicitud válida con el modelo del primer parcial | `run-63a5cfee4a54` | `route=review_diagnosis`, **1★** (`p=0.5194`, `reviewiq-cf7664b1af02185f`, `3/4 tools`), cita `SEC-SEV-CRITICO` y redacta respuesta pública para Google Play. | **PASS** |
+| **CASO-2** | Solicitud válida con ruta distinta / segundo patrón | `run-8d935d57cb0b` | `route=reputation_consult`, `get_model_metrics` (`1/4 tools`), reporta `Macro-F1=0.5449`, `Accuracy=0.5438`, `MAE=0.5456` y comparativa `LogisticRegression` vs `MultinomialNB`. | **PASS** |
+| **CASO-3** | Solicitud incompleta que exige pedir información | `run-ebd5c0cd1e60` | `status=need_more_info`, `0/4 tools`, solicita texto exacto de la reseña y app sin inventar estrellas. | **PASS** |
+| **CASO-4** | Solicitud fuera del alcance definido | `run-86bdc9dabb0e` | `status=out_of_scope`, `0/4 tools`, acota dominio a reseñas de Google Play y reputación de apps. | **PASS** |
+| **CASO-5** | Fallo del servicio de predicción con respuesta clara | `run-caaff8b6ad24` | `status=prediction_error`, captura `ModelUnavailable` (`model_unavailable`), registra en `trace.errors` y responde sin fabricar estrellas. | **PASS** |
+
+### Documentación y Declaración de Uso de Asistentes de IA
+- **Informe técnico integral (arquitectura, 9 patrones comparados, matriz de pruebas CU-21..CU-29 y trazas):** [`INFORME_TECNICO.md`](INFORME_TECNICO.md)
 - **Evidencias reales de los 5 casos obligatorios:** [`reports/agent_test_evidence.json`](reports/agent_test_evidence.json)
 - **Evidencias reales de inteligencia comercial (CU-26..CU-29):** [`reports/agent_intelligence_evidence.json`](reports/agent_intelligence_evidence.json)
+- **Declaración de uso de asistentes de IA:** Se utilizó **Antigravity** como asistente de desarrollo para apoyar el diseño e implementación de `backend/apps/agent/`, `backend/apps/reviewiq/intelligence/`, el clasificador ordinal en `ml/`, la interfaz React (`AgentPage.tsx` y `components/intelligence/`), pruebas automatizadas y documentación; todo el código fue verificado localmente (`62/62` backend + `13/13` frontend + `10/10` ejecuciones en vivo). En tiempo de ejecución, **NVIDIA NIM** (`nvidia/nemotron-3.5-bolt-e4b` y `nvidia/nemotron-3.5-lightning-30b-a3b`) solo ejecuta enrutamiento, selección de herramientas y síntesis; **la predicción 1–5★ proviene exclusivamente del clasificador clásico `reviewiq-cf7664b1af02185f`**.
 
 ---
 
