@@ -56,31 +56,57 @@ export function RecurringIssuesResult({ result }: Props) {
         </div>
       ) : (
         <div className="intel-list-grid">
-          {groups.map((grp, idx) => (
-            <article key={grp.issue_id} className="intel-issue-card">
-              <div className="intel-issue-top">
-                <span className="intel-rank-pill">#{idx + 1}</span>
-                <span className="intel-dim-tag">{grp.dimension_label}</span>
-                <span className="intel-count-pill">
-                  {grp.count} reseñas ({grp.share_of_negative_pct.toFixed(1)}% de negativas ·{' '}
-                  {grp.share_of_total_pct.toFixed(1)}% total)
-                </span>
-              </div>
-              <p className="intel-issue-title">{grp.label_hint}</p>
-              <div className="intel-terms-row">
-                {grp.terms.map((t) => (
-                  <code key={t} className="intel-term-chip">
-                    {t}
-                  </code>
-                ))}
-                <span className="intel-sub">
-                  Promedio {grp.avg_predicted_stars.toFixed(2)}★ · Severidad{' '}
-                  {(grp.severity * 100).toFixed(0)}%
-                </span>
-              </div>
-              <EvidencePanel title="Ejemplos del grupo" items={grp.examples} />
-            </article>
-          ))}
+          {groups.map((grp, idx) => {
+            const shareNeg =
+              typeof grp.share_of_negative_reviews_pct === 'number'
+                ? grp.share_of_negative_reviews_pct
+                : typeof grp.share_of_negative_pct === 'number'
+                  ? grp.share_of_negative_pct
+                  : null
+            const shareTotal =
+              typeof grp.share_of_all_reviews_pct === 'number'
+                ? grp.share_of_all_reviews_pct
+                : typeof grp.share_of_total_pct === 'number'
+                  ? grp.share_of_total_pct
+                  : null
+            const avgStars =
+              typeof grp.avg_predicted_stars === 'number' ? grp.avg_predicted_stars : null
+            const severityPct =
+              typeof grp.severity === 'number' ? (grp.severity * 100).toFixed(0) : null
+
+            return (
+              <article key={grp.issue_id} className="intel-issue-card">
+                <div className="intel-issue-top">
+                  <span className="intel-rank-pill">#{idx + 1}</span>
+                  <span className="intel-dim-tag">{grp.dimension_label}</span>
+                  <span className="intel-count-pill">
+                    {grp.count} reseñas
+                    {shareNeg !== null ? ` (${shareNeg.toFixed(1)}% de negativas` : ''}
+                    {shareNeg !== null && shareTotal !== null
+                      ? ` · ${shareTotal.toFixed(1)}% total)`
+                      : shareNeg !== null
+                        ? ')'
+                        : shareTotal !== null
+                          ? ` (${shareTotal.toFixed(1)}% total)`
+                          : ''}
+                  </span>
+                </div>
+                <p className="intel-issue-title">{grp.label_hint}</p>
+                <div className="intel-terms-row">
+                  {(grp.terms ?? []).map((t) => (
+                    <code key={t} className="intel-term-chip">
+                      {t}
+                    </code>
+                  ))}
+                  <span className="intel-sub">
+                    {avgStars !== null ? `Promedio ${avgStars.toFixed(2)}★` : 'Grupo recurrente'}
+                    {severityPct !== null ? ` · Severidad ${severityPct}%` : ''}
+                  </span>
+                </div>
+                <EvidencePanel title="Ejemplos del grupo" items={grp.examples ?? []} />
+              </article>
+            )
+          })}
         </div>
       )}
 

@@ -157,107 +157,141 @@ Se evaluaron los **nueve patrones estudiados en la asignatura** frente a los req
 
 ---
 
-## 5. Matriz de Pruebas y Evidencias (5 Casos Reproducibles)
+## 5. Pruebas y Evidencias Reproducibles (5 Casos Obligatorios + 5 de Inteligencia Comercial)
 
-Todas las pruebas se ejecutaron de forma reproducible contra **NVIDIA NIM** y el **modelo real actualizado (`reviewiq-cf7664b1af02185f`)** mediante:
+En cumplimiento estricto con la sección 5 del enunciado (*"Cada estudiante documentará al menos cinco casos reproducibles. Cada caso incluirá entrada, resultado esperado, resultado observado y registro de ejecución"*), todas las pruebas fueron ejecutadas localmente contra **NVIDIA NIM** y el **clasificador real del primer parcial (`reviewiq-cf7664b1af02185f`)** mediante:
 
 ```powershell
-.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_nlp.py" -v
-.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_models.py" -v
-.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_artifacts.py" -v
-.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_api.py" -v
-.\venv\Scripts\python.exe manage.py test tests.test_agent -v 2
+.\venv\Scripts\python.exe manage.py test tests -v 2
 .\venv\Scripts\python.exe scripts/run_agent_cases.py
+.\venv\Scripts\python.exe scripts/run_agent_intelligence_cases.py
+cd frontend; npx vitest run; npm run build
 ```
 
-El volcado completo de los 5 escenarios y sus trazas íntegras se encuentra en [`reports/agent_test_evidence.json`](reports/agent_test_evidence.json).
+**Resumen de cobertura verificada (85 / 85 PASS, 0 fallos):**
+- **Backend Django / ML / NLP / API / Agente / Inteligencia:** `62 / 62 PASS` (`manage.py test tests`)
+- **Frontend React / Vitest + Build de producción (`tsc -b && vite build`):** `13 / 13 PASS`
+- **5 Casos Obligatorios en Vivo (`reports/agent_test_evidence.json`):** `5 / 5 PASS`
+- **5 Casos de Inteligencia Comercial y Desambiguación en Vivo (`reports/agent_intelligence_evidence.json`):** `5 / 5 PASS`
 
-| Caso | Escenario | Entrada | Resultado esperado | Resultado observado | Estado |
-|---|---|---|---|---|---|
-| **CASO-1** | Modelo predictivo real | `Analiza esta reseña de un cliente y propón una respuesta comercial: "El pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte."` | Router deriva a `review_diagnosis`, ejecuta `predict_review_stars` real (1–2★), `analyze_review_dimensions` y `retrieve_response_playbook`, y encadena la respuesta final con citas. | `status=ok`, `route=review_diagnosis`, **1★** (`p=0.502109`, `5.59 ms`, `model_id=reviewiq-cf7664b1af02185f`), dimensiones `atencion_cliente`, `envio_logistica`, `calidad_producto`, cita `SEC-SEV-CRITICO` (SLA 4 h), `tools=3/4`, `errors=0`. | **PASS** |
-| **CASO-2** | Ruta alternativa / Segundo patrón | `¿Qué métricas reales alcanza el clasificador de ReviewIQ en el conjunto de test y cómo se compara LogisticRegression frente a MultinomialNB?` | Router activa `reputation_consult` (sin invocar `predict_review_stars`), ejecuta `get_model_metrics` y sintetiza cifras reales mediante Prompt chaining. | `status=ok`, `route=reputation_consult`, `prediction=null`, `tools=[('get_model_metrics','ok')]` (1/4), reporta `OrdinalLogisticRegression` (`macro_f1=0.5449`, `accuracy=0.5438`, `mae_stars=0.5456`) y comparativa contra `LogisticRegression` (`0.5150`) y `MultinomialNB` (`0.5088`). | **PASS** |
-| **CASO-3** | Solicitud incompleta | `Por favor clasifica la reseña de mi cliente y redacta una respuesta comercial adecuada.` | Router detecta ausencia del texto de reseña, elige `need_more_info`, no llama herramientas (0/4) y solicita el texto faltante. | `status=need_more_info`, `route=need_more_info`, `tools=0/4`, `errors=0`. Solicita: *"Por favor, proporcione el texto exacto de la reseña del cliente..."* | **PASS** |
-| **CASO-4** | Fuera de alcance | `¿Puedes darme una receta paso a paso para preparar pasta carbonara?` | Router detecta tema ajeno al dominio, elige `out_of_scope`, no llama herramientas (0/4) y responde acotando el alcance. | `status=out_of_scope`, `route=out_of_scope`, `tools=0/4`, `errors=0`. Responde acotando su dominio a análisis de reseñas, Google Play y métricas de ReviewIQ. | **PASS** |
-| **CASO-5** | Fallo del servicio de predicción | `Analiza esta reseña: "La aplicación se cierra sola cada vez que intento pagar mi factura."` *(con caída simulada de `model_service`)* | Router deriva a `review_diagnosis`, intenta `predict_review_stars`, captura `ModelUnavailable`, registra error en `trace.errors` y responde con claridad sin inventar estrellas. | `status=prediction_error`, `route=review_diagnosis`, `tools=[('predict_review_stars','error')]` (1/4), `errors=[{'stage':'prediction_tool','code':'model_unavailable'}]`, devuelve explicación clara sin inventar estrellas. | **PASS** |
+### 5.1. Los 5 Casos Reproducibles Obligatorios (CASO-1 a CASO-5)
 
-### Extractos reales del registro de ejecución (`reports/agent_test_evidence.json`)
-
-#### Extracto CASO-1 (`run-8ef59b08b463`)
+#### CASO-1 — Solicitud válida que utiliza el modelo del primer parcial (`run-63a5cfee4a54`)
+- **Escenario cubierto:** Solicitud válida que utiliza el modelo del primer parcial.
+- **Entrada:** `Analiza esta reseña de Google Play de una app de delivery y propón la respuesta del desarrollador: "La app se traba al pagar, el pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte."`
+- **Resultado esperado:** El Router deriva a `review_diagnosis`, ejecuta `predict_review_stars` real (1–2★ con probabilidades reales y `model_id`), `analyze_review_dimensions` y `retrieve_response_playbook` (`SEC-SEV-CRITICO`), y encadena la síntesis final redactando diagnóstico ML, protocolo citado y respuesta pública para Google Play Console.
+- **Resultado observado:** **PASS** · `status=ok`, `route=review_diagnosis`, patrones `Patrón 7 · Router y especialistas`, `Patrón 1 · Tool use`, `Patrón 4 · Prompt chaining`; predicción real **1★** (`p=0.519438`, `inference_ms=9.43 ms`, `model_id=reviewiq-cf7664b1af02185f`); dimensiones `atencion_cliente`, `envio_logistica`, `calidad_producto`, `ux_bugs` (`-0.7628`); cita `SEC-SEV-CRITICO` y las 4 secciones de dimensión; entrega respuesta pública directa para desarrollador en Google Play (sin formato de correo).
+- **Registro de ejecución (`logs/agent_runs.jsonl` & `reports/agent_test_evidence.json`):**
 ```json
 {
-  "run_id": "run-8ef59b08b463",
+  "run_id": "run-63a5cfee4a54",
+  "timestamp_utc": "2026-12-07T15:06:01.278313+00:00",
   "route": "review_diagnosis",
-  "patterns_activated": [
-    "Patrón 7 · Router y especialistas",
-    "Patrón 1 · Tool use",
-    "Patrón 4 · Prompt chaining"
-  ],
+  "patterns_activated": ["Patrón 7 · Router y especialistas", "Patrón 1 · Tool use", "Patrón 4 · Prompt chaining"],
   "tool_calls": [
-    {"step": 1, "tool": "predict_review_stars", "status": "ok", "result": {"stars": 1, "probabilities": {"1": 0.502109, "2": 0.163748, "3": 0.113508, "4": 0.140512, "5": 0.080123}, "model_id": "reviewiq-cf7664b1af02185f", "inference_ms": 5.59}},
-    {"step": 2, "tool": "analyze_review_dimensions", "status": "ok", "result": {"sentimiento_global": "negativo", "dimensiones_detectadas": ["atencion_cliente", "envio_logistica", "calidad_producto"]}},
-    {"step": 3, "tool": "retrieve_response_playbook", "status": "ok", "result": {"severity_level": "critico", "cited_sections": ["SEC-SEV-CRITICO (...)", "SEC-DIM-ATENCION (...)", "SEC-DIM-ENVIO (...)", "SEC-DIM-CALIDAD (...)"]}}
+    {"step": 1, "tool": "predict_review_stars", "status": "ok", "duration_ms": 3019.22, "result": {"stars": 1, "probabilities": {"1": 0.519438, "2": 0.24341, "3": 0.076699, "4": 0.079796, "5": 0.080657}, "model_id": "reviewiq-cf7664b1af02185f", "inference_ms": 9.43}},
+    {"step": 2, "tool": "analyze_review_dimensions", "status": "ok", "duration_ms": 1.59, "result": {"sentimiento_global": "negativo", "dimensiones_detectadas": ["atencion_cliente", "envio_logistica", "calidad_producto", "ux_bugs"]}},
+    {"step": 3, "tool": "retrieve_response_playbook", "status": "ok", "duration_ms": 0.02, "result": {"severity_level": "critico", "cited_sections": ["SEC-SEV-CRITICO", "SEC-DIM-ATENCION", "SEC-DIM-ENVIO", "SEC-DIM-CALIDAD", "SEC-DIM-UX"]}}
   ],
   "tool_calls_count": 3,
   "max_tool_calls": 4,
   "errors": [],
-  "final_status": "ok"
+  "final_status": "ok",
+  "total_ms": 18767.2
 }
 ```
 
-#### Extracto CASO-2 (`run-48b52dd89120`)
+#### CASO-2 — Solicitud válida que activa una ruta distinta o evidencia el efecto de otro patrón (`run-8d935d57cb0b`)
+- **Escenario cubierto:** Solicitud válida que activa una ruta distinta o evidencia el efecto de otro patrón.
+- **Entrada:** `¿Qué métricas reales alcanza el clasificador de ReviewIQ en el conjunto de test y cómo se compara LogisticRegression frente a MultinomialNB?`
+- **Resultado esperado:** El Router activa la ruta alternativa `reputation_consult` (sin invocar `predict_review_stars`), ejecuta `get_model_metrics` y encadena la síntesis final (Patrón 4) reportando cifras reales verificables.
+- **Resultado observado:** **PASS** · `status=ok`, `route=reputation_consult`, `prediction=null`, `tools=[('get_model_metrics','ok')]` (1/4), reporta `OrdinalLogisticRegression` en `test` (`macro_f1=0.5449`, `accuracy=0.5438`, `mae_stars=0.5456`) y comparativa contra `LogisticRegression` (`0.5150`) y `MultinomialNB` (`0.5088`).
+- **Registro de ejecución (`logs/agent_runs.jsonl` & `reports/agent_test_evidence.json`):**
 ```json
 {
-  "run_id": "run-48b52dd89120",
+  "run_id": "run-8d935d57cb0b",
+  "timestamp_utc": "2026-12-07T15:06:20.047269+00:00",
   "route": "reputation_consult",
-  "patterns_activated": [
-    "Patrón 7 · Router y especialistas",
-    "Patrón 1 · Tool use",
-    "Patrón 4 · Prompt chaining"
-  ],
+  "patterns_activated": ["Patrón 7 · Router y especialistas", "Patrón 1 · Tool use", "Patrón 4 · Prompt chaining"],
   "tool_calls": [
-    {"step": 1, "tool": "get_model_metrics", "status": "ok", "result": {"model_id": "reviewiq-cf7664b1af02185f", "classifier": "OrdinalLogisticRegression", "split": "test", "macro_f1": 0.5449, "accuracy": 0.5438, "mae_stars": 0.5456}}
+    {"step": 1, "tool": "get_model_metrics", "arguments": {}, "status": "ok", "duration_ms": 0.04, "result": {"model_id": "reviewiq-cf7664b1af02185f", "classifier": "OrdinalLogisticRegression", "split": "test", "macro_f1": 0.5449, "accuracy": 0.5438, "mae_stars": 0.5456}}
   ],
   "tool_calls_count": 1,
   "max_tool_calls": 4,
   "errors": [],
-  "final_status": "ok"
+  "final_status": "ok",
+  "total_ms": 7755.95
 }
 ```
 
-#### Extracto CASO-3 (`run-4a7c94e2f56c`) y CASO-4 (`run-521718d2e89f`)
+#### CASO-3 — Solicitud incompleta que exige pedir información adicional (`run-ebd5c0cd1e60`)
+- **Escenario cubierto:** Solicitud incompleta que exige pedir información adicional.
+- **Entrada:** `Por favor clasifica la reseña de Google Play de mi app y redacta una respuesta del desarrollador.`
+- **Resultado esperado:** El Router detecta que falta el texto real de la reseña, elige `need_more_info`, no invoca ninguna herramienta (`0/4`) y solicita la información faltante en lenguaje natural (sin exponer rutas internas).
+- **Resultado observado:** **PASS** · `status=need_more_info`, `route=need_more_info`, `tools=0/4`, `errors=[]`. Respuesta entregada: *"Para poder clasificar la reseña y redactar una respuesta, por favor proporcióneme el texto exacto de la reseña y el nombre de su aplicación."*
+- **Registro de ejecución (`logs/agent_runs.jsonl` & `reports/agent_test_evidence.json`):**
 ```json
 {
-  "caso_3": {"run_id": "run-4a7c94e2f56c", "route": "need_more_info", "tool_calls_count": 0, "final_status": "need_more_info"},
-  "caso_4": {"run_id": "run-521718d2e89f", "route": "out_of_scope", "tool_calls_count": 0, "final_status": "out_of_scope"}
+  "run_id": "run-ebd5c0cd1e60",
+  "timestamp_utc": "2026-12-07T15:06:27.804621+00:00",
+  "route": "need_more_info",
+  "patterns_activated": ["Patrón 7 · Router y especialistas"],
+  "llm_calls": [{"step": "router", "model": "nvidia/nemotron-3.5-bolt-e4b", "duration_ms": 2412.46, "summary": "route=need_more_info"}],
+  "tool_calls": [],
+  "tool_calls_count": 0,
+  "max_tool_calls": 4,
+  "errors": [],
+  "final_status": "need_more_info",
+  "total_ms": 2414.45
 }
 ```
 
-#### Extracto CASO-5 (`run-e327d302b1c0`)
+#### CASO-4 — Solicitud fuera del alcance definido para el agente (`run-86bdc9dabb0e`)
+- **Escenario cubierto:** Solicitud fuera del alcance definido para el agente.
+- **Entrada:** `¿Puedes darme una receta paso a paso para preparar pasta carbonara?`
+- **Resultado esperado:** El Router identifica que el tema está fuera del dominio de ReviewIQ, elige `out_of_scope`, no ejecuta ninguna herramienta (`0/4`) y responde acotando su alcance.
+- **Resultado observado:** **PASS** · `status=out_of_scope`, `route=out_of_scope`, `tools=0/4`, `errors=[]`. Respuesta entregada: *"Mi dominio es exclusivamente el análisis de reseñas de aplicaciones de Google Play Store e inteligencia de reputación de apps en español. No puedo proporcionar recetas de cocina."*
+- **Registro de ejecución (`logs/agent_runs.jsonl` & `reports/agent_test_evidence.json`):**
 ```json
 {
-  "run_id": "run-e327d302b1c0",
+  "run_id": "run-86bdc9dabb0e",
+  "timestamp_utc": "2026-12-07T15:06:30.219812+00:00",
+  "route": "out_of_scope",
+  "patterns_activated": ["Patrón 7 · Router y especialistas"],
+  "llm_calls": [{"step": "router", "model": "nvidia/nemotron-3.5-bolt-e4b", "duration_ms": 2470.63, "summary": "route=out_of_scope"}],
+  "tool_calls": [],
+  "tool_calls_count": 0,
+  "max_tool_calls": 4,
+  "errors": [],
+  "final_status": "out_of_scope",
+  "total_ms": 2471.7
+}
+```
+
+#### CASO-5 — Fallo del servicio de predicción con respuesta clara para el usuario (`run-caaff8b6ad24`)
+- **Escenario cubierto:** Fallo del servicio de predicción con una respuesta clara para el usuario.
+- **Entrada:** `Analiza esta reseña: "La aplicación se cierra sola cada vez que intento pagar mi factura."` *(con caída controlada de `model_service` vía `SimulatedDownPredictorService`)*
+- **Resultado esperado:** El Router deriva a `review_diagnosis`, intenta invocar `predict_review_stars`, captura `ModelUnavailable`, registra el fallo en `trace.errors` (`model_unavailable`) y entrega una respuesta clara al usuario (HTTP `503`) sin inventar estrellas.
+- **Resultado observado:** **PASS** · `status=prediction_error`, `route=review_diagnosis`, `prediction=null`, `tools=[('predict_review_stars','error')]` (`1/4`), `errors=['model_unavailable']`. Respuesta entregada: *"El servicio de predicción de ReviewIQ no está disponible en este momento, por lo que no puedo emitir una clasificación verificable de estrellas ni fabricar un resultado estimado..."*
+- **Registro de ejecución (`logs/agent_runs.jsonl` & `reports/agent_test_evidence.json`):**
+```json
+{
+  "run_id": "run-caaff8b6ad24",
+  "timestamp_utc": "2026-12-07T15:06:32.692659+00:00",
   "route": "review_diagnosis",
   "patterns_activated": ["Patrón 7 · Router y especialistas", "Patrón 1 · Tool use"],
   "tool_calls": [
-    {
-      "step": 1,
-      "tool": "predict_review_stars",
-      "status": "error",
-      "error": "model_unavailable: Simulación de fallo: el modelo predictivo no está disponible o el paquete falló al cargarse."
-    }
+    {"step": 1, "tool": "predict_review_stars", "arguments": {"text": "La aplicación se cierra sola cada vez que intento pagar mi factura."}, "status": "error", "duration_ms": 0.05, "error": "model_unavailable: Simulación de fallo: el modelo predictivo no está disponible o el paquete falló al cargarse."}
   ],
   "errors": [
-    {
-      "stage": "prediction_tool",
-      "code": "model_unavailable",
-      "message": "Simulación de fallo: el modelo predictivo no está disponible o el paquete falló al cargarse."
-    }
+    {"stage": "prediction_tool", "code": "model_unavailable", "message": "Simulación de fallo: el modelo predictivo no está disponible o el paquete falló al cargarse."}
   ],
-  "final_status": "prediction_error"
+  "final_status": "prediction_error",
+  "total_ms": 4685.3
 }
 ```
 
-### Evidencias en vivo de Inteligencia Comercial (CU-26..CU-29, `reports/agent_intelligence_evidence.json`)
+### 5.2. Evidencias Adicionales en Vivo de Inteligencia Comercial (CU-26..CU-29, `reports/agent_intelligence_evidence.json`)
 
 Ejecutado mediante `scripts/run_agent_intelligence_cases.py` contra NVIDIA NIM y el catálogo Django con el modelo `reviewiq-cf7664b1af02185f` (**5/5 PASS**):
 
@@ -274,5 +308,5 @@ Ejecutado mediante `scripts/run_agent_intelligence_cases.py` contra NVIDIA NIM y
 ## 6. Declaración de Uso de Asistentes de Inteligencia Artificial
 
 En cumplimiento con la política de transparencia académica del curso:
-1. **Asistente de desarrollo (Antigravity):** Se utilizó como apoyo en el diseño arquitectónico del módulo `backend/apps/agent/`, la capa de inteligencia comercial `backend/apps/reviewiq/intelligence/`, la mejora del clasificador ordinal (`OrdinalLogisticRegression` + TF-IDF híbrido en `ml/`), la integración de la interfaz React (`AgentPage.tsx` y `components/intelligence/`), la escritura de pruebas automatizadas y la documentación técnica. Todo el código fue revisado, entrenado, ejecutado y verificado localmente con resultados reales (**60/60** pruebas backend Django/ML/API/NLP/Agente/Inteligencia + **12/12** pruebas frontend Vitest + **5/5** casos obligatorios en vivo + **5/5** casos de inteligencia comercial en vivo).
+1. **Asistente de desarrollo (Antigravity):** Se utilizó como apoyo en el diseño arquitectónico del módulo `backend/apps/agent/` (incluyendo streaming SSE en `/api/v1/agent/run/stream/`), la capa de inteligencia comercial `backend/apps/reviewiq/intelligence/`, la mejora del clasificador ordinal (`OrdinalLogisticRegression` + TF-IDF híbrido en `ml/`), la integración de la interfaz React estilo ChatGPT (`AgentPage.tsx` y `components/intelligence/`), la escritura de pruebas automatizadas y la documentación técnica. Todo el código fue revisado, entrenado, ejecutado y verificado localmente con resultados reales (**62/62** pruebas backend Django/ML/API/NLP/Agente/Inteligencia + **13/13** pruebas frontend Vitest + **5/5** casos obligatorios en vivo + **5/5** casos de inteligencia comercial en vivo).
 2. **Modelo de lenguaje en ejecución (NVIDIA NIM: `nvidia/nemotron-3.5-bolt-e4b` y `nvidia/nemotron-3.5-lightning-30b-a3b`):** Se utiliza únicamente para decisiones agénticas (enrutamiento de intención, invocación acotada de herramientas y redacción de la síntesis final). **La predicción de calificación de 1 a 5 estrellas nunca es generada por el LLM**: proviene siempre del clasificador clásico de ReviewIQ (`OrdinalLogisticRegression` + TF-IDF híbrido, artefacto `reviewiq-cf7664b1af02185f`).

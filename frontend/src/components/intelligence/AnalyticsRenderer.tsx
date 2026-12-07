@@ -1,3 +1,4 @@
+import { Component, type ReactNode } from 'react'
 import type { AnalyticsResult } from '../../types/agent'
 import { ComparisonResult } from './ComparisonResult'
 import { ImprovementPlanResult } from './ImprovementPlanResult'
@@ -8,7 +9,30 @@ interface Props {
   analytics: AnalyticsResult
 }
 
-export function AnalyticsRenderer({ analytics }: Props) {
+interface BoundaryState {
+  hasError: boolean
+}
+
+class AnalyticsErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
+  state: BoundaryState = { hasError: false }
+
+  static getDerivedStateFromError(): BoundaryState {
+    return { hasError: true }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="intel-note-box" role="status">
+          No se pudo renderizar la tarjeta analítica estructurada; consulta el resumen textual arriba.
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
+function AnalyticsSwitch({ analytics }: Props) {
   switch (analytics.kind) {
     case 'comparison':
       return <ComparisonResult result={analytics} />
@@ -21,4 +45,12 @@ export function AnalyticsRenderer({ analytics }: Props) {
     default:
       return null
   }
+}
+
+export function AnalyticsRenderer({ analytics }: Props) {
+  return (
+    <AnalyticsErrorBoundary>
+      <AnalyticsSwitch analytics={analytics} />
+    </AnalyticsErrorBoundary>
+  )
 }

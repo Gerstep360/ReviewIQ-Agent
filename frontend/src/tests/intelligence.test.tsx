@@ -121,6 +121,60 @@ describe('Intelligence UI components (CU-26..CU-29)', () => {
     expect(screen.getByText(/Sin problemas recurrentes detectados/i)).toBeTruthy()
   })
 
+  it('renders CU-28 RecurringIssuesResult groups using backend field names without throwing', () => {
+    const payload: RecurringIssuesAnalyticsResult = {
+      schema_version: '1.0',
+      methodology_version: 'analytics-v1',
+      kind: 'recurring_issues',
+      status: 'ok',
+      filters: {},
+      provenance: BASE_PROVENANCE,
+      quality: BASE_QUALITY,
+      data: {
+        entity: { id: 'e1', nombre: 'DemoDelivery Norte', categoria: 'delivery', categoria_label: 'Delivery' },
+        groups: [
+          {
+            issue_id: 'iss-abc123',
+            dimension: 'envio_logistica',
+            dimension_label: 'Envío y Logística',
+            label_hint: 'Envío y Logística: pedido, tardó, horas',
+            terms: ['pedido', 'tardó', 'horas'],
+            count: 6,
+            share_of_all_reviews_pct: 30.0,
+            share_of_negative_reviews_pct: 60.0,
+            avg_predicted_stars: 1.17,
+            severity: 0.72,
+            examples: [],
+          },
+          {
+            issue_id: 'iss-legacy',
+            dimension: 'ux_bugs',
+            dimension_label: 'Estabilidad y UX/Bugs',
+            label_hint: 'Estabilidad y UX/Bugs: pago, falla',
+            terms: ['pago', 'falla'],
+            count: 3,
+            share_of_all_reviews_pct: 15.0,
+            share_of_negative_reviews_pct: 30.0,
+            severity: 0.65,
+            examples: [],
+          },
+        ],
+        n_negative: 10,
+        n_clustered_unique: 9,
+        n_unclustered: 1,
+        min_occurrences: 3,
+        algorithm_version: 'tfidf-agglom-v1',
+        threshold: 0.45,
+        truncated_groups: 0,
+        limitations: 'Limitaciones TF-IDF.',
+      },
+    }
+    render(<AnalyticsRenderer analytics={payload} />)
+    expect(screen.getByText(/6 reseñas \(60\.0% de negativas · 30\.0% total\)/i)).toBeTruthy()
+    expect(screen.getByText(/Promedio 1\.17★ · Severidad 72%/i)).toBeTruthy()
+    expect(screen.getByText(/3 reseñas \(30\.0% de negativas · 15\.0% total\)/i)).toBeTruthy()
+  })
+
   it('renders CU-27 ImprovementPlanResult and supports dimension filtering', () => {
     const payload: ImprovementPlanAnalyticsResult = {
       schema_version: '1.0',

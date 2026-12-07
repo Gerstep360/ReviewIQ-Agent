@@ -151,6 +151,8 @@ def _cluster_dimension_records(
             else f"{dim_label}: quejas frecuentes"
         )
 
+        avg_stars = round(mean(r.predicted_stars for r in group_recs), 2) if group_recs else None
+
         groups.append({
             'issue_id': _deterministic_issue_id(dimension, group_ids),
             'dimension': dimension,
@@ -160,6 +162,7 @@ def _cluster_dimension_records(
             'count': len(group_recs),
             'share_of_all_reviews_pct': round(100.0 * len(group_recs) / total_used, 1) if total_used > 0 else 0.0,
             'share_of_negative_reviews_pct': round(100.0 * len(group_recs) / total_negative, 1) if total_negative > 0 else 0.0,
+            'avg_predicted_stars': avg_stars,
             'severity': severity,
             'examples': examples,
         })

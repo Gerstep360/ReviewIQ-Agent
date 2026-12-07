@@ -169,9 +169,11 @@ export interface RecurringIssueGroup {
   label_hint: string
   terms: string[]
   count: number
-  share_of_total_pct: number
-  share_of_negative_pct: number
-  avg_predicted_stars: number
+  share_of_all_reviews_pct?: number
+  share_of_negative_reviews_pct?: number
+  share_of_total_pct?: number
+  share_of_negative_pct?: number
+  avg_predicted_stars?: number | null
   severity: number
   examples: AnalyticsEvidenceItem[]
 }
