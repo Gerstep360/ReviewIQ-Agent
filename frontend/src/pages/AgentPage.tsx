@@ -38,8 +38,8 @@ const SLASH_COMMANDS: AutocompleteOption[] = [
     id: '/diagnostico',
     trigger: '/',
     label: '/diagnostico',
-    desc: 'Analiza una reseña con ML, 5 dimensiones y propone respuesta comercial',
-    insertText: 'Analiza esta reseña y propón una respuesta comercial: "',
+    desc: 'Evalúa una reseña de Google Play (1–5★, 5 dimensiones y respuesta de desarrollador)',
+    insertText: 'Analiza esta reseña de Google Play y propón la respuesta del desarrollador: "',
   },
   {
     id: '/playstore',
@@ -189,9 +189,9 @@ const AT_TOOLS: AutocompleteOption[] = [
 
 const DEMO_PROMPTS = [
   {
-    label: 'Caso 1 · Diagnóstico ML',
+    label: 'Caso 1 · Diagnóstico Google Play',
     prompt:
-      'Analiza esta reseña de un cliente y propón una respuesta comercial: "El pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte."',
+      'Analiza esta reseña de Google Play de una app de delivery y propón la respuesta del desarrollador: "La app se traba al pagar, el pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte."',
   },
   {
     label: 'Caso 2 · Métricas reales',
@@ -205,7 +205,7 @@ const DEMO_PROMPTS = [
   },
   {
     label: 'Caso 3 · Incompleta',
-    prompt: 'Por favor clasifica la reseña de mi cliente y redacta una respuesta comercial adecuada.',
+    prompt: 'Por favor clasifica la reseña de Google Play de mi app y redacta una respuesta del desarrollador.',
   },
   {
     label: 'Caso 4 · Fuera de alcance',

@@ -10,12 +10,12 @@ SEVERITY_PROTOCOLS = {
         'section_id': 'SEC-SEV-CRITICO',
         'title': 'Protocolo de Contención y Recuperación (1–2 estrellas)',
         'sla_hours': 4,
-        'tone': 'Empático, directo, sin justificarse y orientado a solución inmediata.',
+        'tone': 'Empático, breve y directo (formato respuesta pública en Google Play Console, sin encabezados de correo).',
         'guidelines': [
-            'Reconocer el inconveniente específico mencionado por el cliente y ofrecer disculpas sinceras.',
-            'Proponer un canal de resolución prioritaria (soporte directo o número de caso) en menos de 4 horas.',
-            'Ofrecer compensación o reposición conforme a política comercial cuando aplique.',
-            'Escalar internamente la alerta al área operativa correspondiente.',
+            'Reconocer el inconveniente específico reportado por el usuario en su reseña de Google Play y ofrecer disculpas concretas.',
+            'Indicar un canal directo de soporte dentro de la app o correo de atención para resolver el caso en menos de 4 horas.',
+            'Ofrecer revisión, reembolso o solución según la política de la aplicación cuando aplique.',
+            'Escalar internamente la alerta al equipo técnico u operativo correspondiente.',
         ],
     },
     'neutro': {

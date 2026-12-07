@@ -52,8 +52,8 @@ CASES = [
         'case_id': 'CASO-1',
         'title': 'Solicitud válida con el modelo del primer parcial (Diagnóstico completo)',
         'input': (
-            'Analiza esta reseña de un cliente y propón una respuesta comercial: '
-            '"El pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte."'
+            'Analiza esta reseña de Google Play de una app de delivery y propón la respuesta del desarrollador: '
+            '"La app se traba al pagar, el pedido tardó dos horas en llegar, la comida llegó fría y nadie contestó en soporte."'
         ),
         'expected': (
             'El Router deriva a `review_diagnosis`, ejecuta la herramienta real `predict_review_stars` '
@@ -97,7 +97,7 @@ CASES = [
     {
         'case_id': 'CASO-3',
         'title': 'Solicitud incompleta que exige pedir información adicional',
-        'input': 'Por favor clasifica la reseña de mi cliente y redacta una respuesta comercial adecuada.',
+        'input': 'Por favor clasifica la reseña de Google Play de mi app y redacta una respuesta del desarrollador.',
         'expected': (
             'El Router detecta que falta el texto de la reseña, elige `need_more_info`, '
             'no invoca ninguna herramienta (0 tool calls) y solicita el texto faltante al usuario.'

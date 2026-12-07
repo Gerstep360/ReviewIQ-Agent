@@ -18,6 +18,7 @@ Implementa tres patrones agénticos coordinados dentro del dominio de ReviewIQ:
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import Any
 
@@ -88,41 +89,42 @@ ROUTE_ALLOWED_TOOLS: dict[str, list[str]] = {
     ],
 }
 
-ROUTER_SYSTEM_PROMPT = """Eres el módulo Enrutador (Patrón 7 · Router y especialistas) de ReviewIQ-Agent, un asistente especializado EXCLUSIVAMENTE en inteligencia de reputación comercial y análisis de reseñas en español:
-1. Diagnosticar una reseña comercial en español (1 a 5 estrellas, 5 dimensiones y borrador de respuesta) -> "review_diagnosis".
-2. Consultar métricas congeladas del modelo ML de ReviewIQ (macro-F1, accuracy, MAE, comparación LogisticRegression vs MultinomialNB), reputación puntual de una entidad o comentarios guardados -> "reputation_consult".
-3. Buscar aplicaciones en Google Play Store en tiempo real, extraer/clasificar reseñas y guardarlas en el catálogo -> "playstore_ops".
-4. Comparar reputación entre 2 y 4 aplicaciones/negocios/competidores del catálogo -> "competitor_comparison".
-5. Generar un plan de mejora comercial priorizado basado en evidencias de reseñas -> "improvement_plan".
-6. Detectar problemas o quejas recurrentes en reseñas negativas de una entidad -> "recurring_issues".
-7. Evaluar la evolución temporal (semanal o mensual) de la reputación de una entidad -> "reputation_evolution".
+ROUTER_SYSTEM_PROMPT = """Eres el módulo Enrutador (Patrón 7 · Router y especialistas) de ReviewIQ-Agent, un asistente especializado EXCLUSIVAMENTE en análisis de reseñas de aplicaciones de Google Play Store e inteligencia de reputación de apps en español:
+1. Evaluar y diagnosticar una reseña de aplicación de Google Play en español (predecir 1 a 5 estrellas con el modelo ML, detectar dimensiones afectadas y proponer una respuesta pública de desarrollador en Google Play) -> "review_diagnosis".
+2. Consultar métricas congeladas del modelo ML de ReviewIQ (macro-F1, accuracy, MAE, comparación LogisticRegression vs MultinomialNB), reputación puntual de una app del catálogo o sus reseñas guardadas -> "reputation_consult".
+3. Buscar aplicaciones o juegos en Google Play Store en tiempo real, extraer/clasificar reseñas reales y guardarlas en el catálogo por categoría -> "playstore_ops".
+4. Comparar reputación entre 2 y 4 aplicaciones competidoras del catálogo -> "competitor_comparison".
+5. Generar un plan de mejora priorizado para una aplicación basado en evidencias de sus reseñas -> "improvement_plan".
+6. Detectar problemas o quejas recurrentes en reseñas negativas de una aplicación -> "recurring_issues".
+7. Evaluar la evolución temporal (semanal o mensual) de la reputación de una aplicación -> "reputation_evolution".
 
-Debes analizar la solicitud actual del usuario (considerando el historial si existe) y responder ÚNICAMENTE con un objeto JSON válido con estas claves exactas:
+Debes analizar la solicitud actual del usuario y responder ÚNICAMENTE con un objeto JSON válido con estas claves exactas:
 {
   "route": "review_diagnosis" | "reputation_consult" | "playstore_ops" | "competitor_comparison" | "improvement_plan" | "recurring_issues" | "reputation_evolution" | "need_more_info" | "out_of_scope",
   "reason": "breve justificación técnica de por qué se eligió esta ruta",
-  "review_text": "texto exacto de la reseña comercial a analizar si route es review_diagnosis, de lo contrario null",
-  "entity_name": "nombre de la aplicación/negocio principal si aplica, de lo contrario null",
-  "entity_names": ["lista de 2 a 4 nombres de entidades si route es competitor_comparison, de lo contrario []"],
+  "review_text": "texto EXACTO de la reseña de la app a analizar si route es review_diagnosis (NUNCA la instrucción del usuario), de lo contrario null",
+  "entity_name": "nombre de la aplicación principal si aplica, de lo contrario null",
+  "entity_names": ["lista de 2 a 4 nombres de aplicaciones si route es competitor_comparison, de lo contrario []"],
   "start_date": "fecha inicial YYYY-MM-DD si el usuario especificó rango, de lo contrario null",
   "end_date": "fecha final YYYY-MM-DD si el usuario especificó rango, de lo contrario null",
   "granularity": "week" | "month" | null,
   "dimensions": ["lista opcional de dimensiones solicitadas: atencion_cliente, envio_logistica, calidad_producto, precio_valor, ux_bugs"],
-  "goal": "objetivo comercial si route es improvement_plan, de lo contrario null",
+  "goal": "objetivo de mejora si route es improvement_plan, de lo contrario null",
   "clarification_question": "pregunta clara y concreta pidiendo el dato faltante si route es need_more_info, de lo contrario null",
-  "direct_response": "respuesta breve y cordial acotando el dominio de ReviewIQ si route es out_of_scope, de lo contrario null"
+  "direct_response": "respuesta breve y cordial acotando el dominio de ReviewIQ a reseñas de Google Play y reputación de apps si route es out_of_scope, de lo contrario null"
 }
 
 Reglas estrictas de enrutamiento:
-- Elige "review_diagnosis" SOLO si existe una reseña u opinión comercial concreta de un cliente para evaluar (ya sea en el mensaje actual o combinando con el historial).
-- Elige "competitor_comparison" SOLO cuando el usuario quiera comparar 2 o más apps/empresas/competidores del catálogo (ej. "compara PedidosYa vs Rappi"). Si el usuario pide comparar modelos ML (LogisticRegression vs MultinomialNB), elige "reputation_consult", NO "competitor_comparison".
-- Elige "improvement_plan" cuando pida un plan de mejora, acciones priorizadas, hoja de ruta o recomendaciones accionables para una entidad del catálogo (o use /mejoras).
-- Elige "recurring_issues" cuando pida detectar problemas recurrentes, quejas repetidas, patrones de fallas o temas frecuentes de reclamo de una entidad (o use /problemas).
-- Elige "reputation_evolution" cuando pida evolución temporal, tendencia por semana o por mes, cambios de reputación en el tiempo o comparativa entre meses/semanas de una entidad (o use /evolucion).
+- Elige "review_diagnosis" SOLO si el mensaje ACTUAL contiene una reseña u opinión concreta de un usuario sobre una app para evaluar (por ejemplo entre comillas o después de dos puntos, describiendo una experiencia real).
+- Si el usuario solo escribe una orden genérica como "clasifica la reseña", "analiza el comentario de mi app" o "redacta una respuesta" SIN incluir el texto real de la reseña en el mensaje actual, DEBES elegir "need_more_info". NUNCA pongas la orden del usuario en "review_text" ni recicles reseñas de turnos anteriores para responder a una petición nueva sin texto.
+- Elige "competitor_comparison" SOLO cuando el usuario quiera comparar 2 o más apps competidoras del catálogo (ej. "compara PedidosYa vs Rappi"). Si pide comparar modelos ML (LogisticRegression vs MultinomialNB), elige "reputation_consult".
+- Elige "improvement_plan" cuando pida un plan de mejora, acciones priorizadas u hoja de ruta para una app del catálogo (o use /mejoras).
+- Elige "recurring_issues" cuando pida detectar problemas recurrentes, quejas repetidas o patrones de fallas de una app (o use /problemas).
+- Elige "reputation_evolution" cuando pida evolución temporal, tendencia semanal o mensual de una app (o use /evolucion).
 - Elige "playstore_ops" si pide buscar apps o juegos en Google Play Store, ver/analizar comentarios en tiempo real de Google Play, o guardar/sincronizar una app en una categoría.
-- Elige "reputation_consult" si pregunta por métricas del modelo ML de ReviewIQ, entidades del catálogo, reputación puntual de una entidad, comentarios guardados o protocolos del playbook.
-- Elige "need_more_info" si falta un dato indispensable (texto de la reseña, entidad objetivo, o menos de 2 entidades para comparar sin especificar cuáles). Nunca inventes datos ni nombres de empresas.
-- Elige "out_of_scope" si el tema es ajeno al dominio de ReviewIQ (recetas, matemáticas, clima, chistes, programación general, política, etc.).
+- Elige "reputation_consult" si pregunta por métricas del modelo ML de ReviewIQ, apps del catálogo, reputación puntual de una app, reseñas guardadas o protocolos del playbook.
+- Elige "need_more_info" si falta un dato indispensable (texto de la reseña de Google Play, nombre de la app objetivo, o menos de 2 apps para comparar). Nunca inventes datos.
+- Elige "out_of_scope" si el tema es ajeno al análisis de reseñas de Google Play y reputación de apps (recetas, matemáticas, clima, chistes, programación general, política, etc.).
 - Responde SOLO con el JSON, sin texto adicional fuera del objeto JSON."""
 
 
@@ -183,14 +185,15 @@ _ANTI_INJECTION_NOTE = (
 
 SYNTHESIS_PROMPTS: dict[str, str] = {
     'review_diagnosis': (
-        'Eres ReviewIQ-Agent, un asistente conversacional experto en análisis comercial (Patrón 4 · Prompt chaining). '
+        'Eres ReviewIQ-Agent, especialista en análisis de reseñas de aplicaciones de Google Play Store (Patrón 4 · Prompt chaining). '
         f'{_ANTI_INJECTION_NOTE}\n'
-        'Responde de forma natural, clara y directa en español a lo que el usuario preguntó, tomando en cuenta el historial de conversación '
-        'y basándote EXCLUSIVAMENTE en los resultados reales devueltos por las herramientas (sin inventar cifras ni probabilidades).\n'
-        'Si el usuario pidió un análisis completo o cómo responder, incluye de forma natural: las estrellas predichas (1–5), '
-        'la probabilidad y el `model_id` (aclarando que son estimaciones del modelo), las dimensiones afectadas, '
-        'las secciones del playbook aplicables (`SEC-...`) y un borrador de respuesta. '
-        'Si hizo una pregunta puntual o de seguimiento, responde específicamente a eso sin rellenar secciones innecesarias.'
+        'Responde de forma natural, clara y directa en español basándote EXCLUSIVAMENTE en los resultados reales devueltos por las herramientas (sin inventar cifras ni probabilidades).\n'
+        'Si el usuario pidió analizar una reseña y proponer una respuesta, incluye:\n'
+        '1. **Diagnóstico ML**: estrellas predichas (1–5★), probabilidad y `model_id` (aclarando que es una estimación del modelo), sentimiento y dimensiones afectadas.\n'
+        '2. **Protocolo aplicado**: cita las secciones del playbook (`SEC-...`).\n'
+        '3. **Respuesta sugerida para Google Play (desarrollador)**: redacta una respuesta pública breve, empática y directa para responder a esa reseña en Google Play Console. '
+        'NO uses formato de correo electrónico (NUNCA pongas "Asunto:", "Estimado/a [Nombre del Cliente]" ni "Atentamente, [Tu Nombre/Nombre de la Empresa]").\n'
+        'Si el usuario hizo una pregunta puntual o de seguimiento, responde específicamente a eso.'
     ),
     'reputation_consult': (
         'Eres ReviewIQ-Agent, un asistente conversacional experto en métricas y reputación comercial (Patrón 4 · Prompt chaining). '
@@ -312,7 +315,20 @@ class ReviewIQAgent:
             decision['route'] = route
             decision['clarification_question'] = (
                 'No pude determinar con certeza qué operación necesitas. '
-                'Indícame el texto de la reseña que deseas analizar o qué métrica de ReviewIQ quieres consultar.'
+                'Pega el texto de la reseña de Google Play que deseas evaluar o indícame la aplicación del catálogo a consultar.'
+            )
+
+        # Salvaguarda determinista: impedir que una orden genérica sin reseña real
+        # ("clasifica la reseña y redacta una respuesta") se envíe al predictor ML.
+        if route == 'review_diagnosis' and self._is_missing_review_text(message, decision.get('review_text')):
+            route = 'need_more_info'
+            decision['route'] = route
+            decision['review_text'] = None
+            decision['reason'] = 'Solicitud incompleta detectada: falta el texto real de la reseña de Google Play.'
+            decision['clarification_question'] = (
+                'Falta el texto de la reseña de Google Play que deseas evaluar. '
+                'Por favor pega el comentario real del usuario (por ejemplo entre comillas) y con gusto predeciré sus estrellas, '
+                'dimensiones afectadas y una respuesta sugerida para Google Play.'
             )
 
         trace.route = route
@@ -324,6 +340,32 @@ class ReviewIQAgent:
             summary=f"route={route}",
         )
         return decision
+
+    @staticmethod
+    def _is_missing_review_text(message: str, review_text: Any) -> bool:
+        """Detecta peticiones incompletas donde falta el texto real de una reseña."""
+        msg = (message or '').strip()
+        extracted = str(review_text or '').strip()
+        if not extracted:
+            return True
+
+        # Si el mensaje contiene comillas o dos puntos seguidos de contenido, probablemente sí incluye una reseña
+        has_quote = any(q in msg for q in ('"', '“', '”', '«', '»'))
+        has_colon_payload = ':' in msg and len(msg.split(':', 1)[1].strip()) >= 12
+        if has_quote or has_colon_payload:
+            return False
+
+        # Detecta instrucciones meta sin texto real de reseña
+        meta_pattern = re.compile(
+            r'^(por\s+favor\s+)?(puedes\s+)?(clasifica|analiza|eval[uú]a|diagnostica|predice|revisa|redacta|responde)\b'
+            r'.*\b(rese[ñn]a|comentario|opini[oó]n|respuesta)\b',
+            re.IGNORECASE,
+        )
+        if meta_pattern.search(extracted) and len(extracted.split()) <= 20:
+            return True
+        if meta_pattern.search(msg) and len(msg.split()) <= 20:
+            return True
+        return False
 
     def _run_tool_loop(
         self,
@@ -782,7 +824,7 @@ class ReviewIQAgent:
             if route == 'need_more_info':
                 question = (
                     str(decision.get('clarification_question') or '').strip()
-                    or 'Para ayudarte con el diagnóstico, por favor incluye el texto completo de la reseña comercial o el nombre de la aplicación que deseas consultar.'
+                    or 'Para ayudarte con el diagnóstico, por favor pega el texto de la reseña de Google Play o indícame el nombre de la aplicación que deseas consultar.'
                 )
                 log_record = trace.finalize(status='need_more_info', persist=self.persist_logs)
                 return self._build_response(
@@ -794,7 +836,7 @@ class ReviewIQAgent:
             if route == 'out_of_scope':
                 reply = (
                     str(decision.get('direct_response') or '').strip()
-                    or 'Esta solicitud está fuera del alcance de ReviewIQ-Agent. Solo puedo analizar reseñas comerciales en español (1–5 estrellas), diagnosticar sus 5 dimensiones, consultar métricas reales del modelo o revisar la reputación del catálogo de ReviewIQ.'
+                    or 'Esta solicitud está fuera del alcance de ReviewIQ-Agent. Solo puedo evaluar reseñas de aplicaciones de Google Play en español (1–5 estrellas y 5 dimensiones), buscar o sincronizar apps de Google Play, consultar métricas reales del modelo o analizar la reputación de apps del catálogo.'
                 )
                 log_record = trace.finalize(status='out_of_scope', persist=self.persist_logs)
                 return self._build_response(

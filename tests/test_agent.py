@@ -152,6 +152,24 @@ class ReviewIQAgentTests(SimpleTestCase):
         self.assertEqual(res['trace']['tool_calls_count'], 0)
         self.assertIn('texto', res['answer'].lower())
 
+    def test_case3_guardrail_blocks_meta_request_even_if_llm_picks_review_diagnosis(self):
+        prompt = 'Por favor clasifica la reseña de Google Play de mi app y redacta una respuesta del desarrollador.'
+        fake_llm = FakeLLMClient(
+            router_decision={
+                'route': 'review_diagnosis',
+                'reason': 'Error simulado del LLM copiando la instrucción.',
+                'review_text': prompt,
+                'entity_name': None,
+            }
+        )
+        agent = ReviewIQAgent(llm_client=fake_llm, persist_logs=False)
+        res = agent.run(prompt)
+
+        self.assertEqual(res['status'], 'need_more_info')
+        self.assertEqual(res['route'], 'need_more_info')
+        self.assertEqual(res['trace']['tool_calls_count'], 0)
+        self.assertIsNone(res['prediction'])
+
     def test_case4_out_of_scope_request_rejected_cleanly(self):
         fake_llm = FakeLLMClient(
             router_decision={
