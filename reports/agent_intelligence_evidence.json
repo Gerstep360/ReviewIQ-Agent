@@ -1,0 +1,140 @@
+{
+  "generated_at_utc": "2026-12-07T12:53:39.091148+00:00",
+  "demo_entities": {
+    "DemoDelivery Norte": "c2a0a022-9042-4e7d-b3ae-f08b191703d8",
+    "DemoDelivery Sur": "4dc0a241-94f5-4bdc-a2f2-e59cb8b901ab"
+  },
+  "total_cases": 5,
+  "passed_cases": 5,
+  "results": [
+    {
+      "case_id": "INT-CP-01",
+      "cu": "CU-26",
+      "name": "Comparación competitiva entre dos entidades del catálogo",
+      "prompt": "Compara la reputación de DemoDelivery Norte y DemoDelivery Sur entre 2026-02-01 y 2026-05-01.",
+      "passed": true,
+      "run_id": "run-7c0b9e2abea1",
+      "status": "ok",
+      "route": "competitor_comparison",
+      "patterns_activated": [
+        "Patrón 7 · Router y especialistas",
+        "Patrón 1 · Tool use",
+        "Patrón 4 · Prompt chaining"
+      ],
+      "tool_calls_count": 1,
+      "tools_used": [
+        "compare_entity_reputation"
+      ],
+      "total_ms": 10528.15,
+      "analytics_kind": "comparison",
+      "analytics_status": "partial_data",
+      "sample_hash": "5ccf11473d7ff86c24600dfc693d52920125823a878bd7a26fe22a60dec59815",
+      "model_id": "reviewiq-cf7664b1af02185f",
+      "n_used": 30,
+      "answer_excerpt": "**Resumen Ejecutivo: Comparación de Reputación (2026-02-01 a 2026-05-01)**\n\n**Muestra y Metodología**\n- **Rango de fechas:** 2026-02-01 a 2026-05-01 (basis: publicación).\n- **Tamaño de muestra:** `n_used` = 30 (`n_eligible` = 30 de `n_total` = 30).\n- **Advertencia de calidad:** `partial_data:low_sample_below_threshold`. Los resultados son estimaciones del clasificador sobre la muestra evaluada.\n- **Modelo:** `model_id` = `reviewiq-cf7664b1af02185f`.\n\n**Comparación Global**\n- **DemoDelivery Sur:** `avg_predicted_stars` = **4.6** (muestra baja: `low_sample: true`).\n- **DemoDelivery Norte:** `avg"
+    },
+    {
+      "case_id": "INT-CP-02",
+      "cu": "CU-28",
+      "name": "Detección de problemas recurrentes en reseñas negativas",
+      "prompt": "Detecta los problemas recurrentes en las reseñas negativas de DemoDelivery Norte entre 2026-02-01 y 2026-05-01.",
+      "passed": true,
+      "run_id": "run-f8a9a28dc2e0",
+      "status": "ok",
+      "route": "recurring_issues",
+      "patterns_activated": [
+        "Patrón 7 · Router y especialistas",
+        "Patrón 1 · Tool use",
+        "Patrón 4 · Prompt chaining"
+      ],
+      "tool_calls_count": 1,
+      "tools_used": [
+        "detect_recurring_issues"
+      ],
+      "total_ms": 11083.47,
+      "analytics_kind": "recurring_issues",
+      "analytics_status": "partial_data",
+      "sample_hash": "9db643bcfc26804393cd6cdd150a7eb7161c7f51ce82156e0e1db73665bb44a3",
+      "model_id": "reviewiq-cf7664b1af02185f",
+      "n_used": 20,
+      "answer_excerpt": "# Análisis de Problemas Recurrentes en Reseñas Negativas\n\n## Resumen Ejecutivo\n\n**Entidad:** DemoDelivery Norte  \n**Período:** 2026-02-01 a 2026-05-01  \n**Total reseñas negativas analizadas:** 8  \n**Reseñas agrupadas en clusters recurrentes:** 4  \n**Reseñas sin agrupar:** 4  \n\n## Grupos Detectados (Ordenados por Frecuencia)\n\n| Grupo | Dimensión | Términos Clave | Conteo | % Total | % Negativos |\n|-------|-----------|----------------|--------|---------|-------------|\n| 1 | **Estabilidad y UX/Bugs** | app, cierra, pagar, pagar tarjeta, tarjeta | 4 | 20.0% | 50.0% |\n\n## Limitaciones Metodológicas"
+    },
+    {
+      "case_id": "INT-CP-03",
+      "cu": "CU-27",
+      "name": "Generación de plan de mejora comercial priorizado",
+      "prompt": "Genera un plan de mejora comercial priorizado para DemoDelivery Norte entre 2026-02-01 y 2026-05-01 con el objetivo de reducir demoras de entrega.",
+      "passed": true,
+      "run_id": "run-fcd1fda36cbc",
+      "status": "ok",
+      "route": "improvement_plan",
+      "patterns_activated": [
+        "Patrón 7 · Router y especialistas",
+        "Patrón 1 · Tool use",
+        "Patrón 4 · Prompt chaining"
+      ],
+      "tool_calls_count": 1,
+      "tools_used": [
+        "build_improvement_evidence"
+      ],
+      "total_ms": 11785.74,
+      "analytics_kind": "improvement_plan",
+      "analytics_status": "partial_data",
+      "sample_hash": "9db643bcfc26804393cd6cdd150a7eb7161c7f51ce82156e0e1db73665bb44a3",
+      "model_id": "reviewiq-cf7664b1af02185f",
+      "n_used": 20,
+      "answer_excerpt": "# Plan de Mejora Comercial Prioritario\n**Entidad:** DemoDelivery Norte  \n**Periodo:** 2026-02-01 a 2026-05-01  \n**Objetivo:** Reducir demoras de entrega  \n\n---\n## 1. Contexto y Estado de la Muestra\n- **Fuente:** Análisis de reseñas (muestra `n_used: 20` sobre `n_total: 20`).\n- **Calificación global:** `avg_predicted_stars: 3.3` | `negative_rate_pct: 40.0%`.\n- **Limitación muestral:** Dado que `status` es `partial_data` y `low_sample: true`, los hallazgos a continuación se basan en un volumen reducido. No se deben inferir tendencias generales del negocio más allá de este conjunto.\n- **Distribuc"
+    },
+    {
+      "case_id": "INT-CP-04",
+      "cu": "CU-29",
+      "name": "Evolución temporal mensual con periodo vacío null sin interpolación",
+      "prompt": "Muestra la evolución temporal mensual de reputación de DemoDelivery Norte entre 2026-02-01 y 2026-05-01.",
+      "passed": true,
+      "run_id": "run-252f7b44db5b",
+      "status": "ok",
+      "route": "reputation_evolution",
+      "patterns_activated": [
+        "Patrón 7 · Router y especialistas",
+        "Patrón 1 · Tool use",
+        "Patrón 4 · Prompt chaining"
+      ],
+      "tool_calls_count": 1,
+      "tools_used": [
+        "get_reputation_evolution"
+      ],
+      "total_ms": 7002.27,
+      "analytics_kind": "evolution",
+      "analytics_status": "partial_data",
+      "sample_hash": "9db643bcfc26804393cd6cdd150a7eb7161c7f51ce82156e0e1db73665bb44a3",
+      "model_id": "reviewiq-cf7664b1af02185f",
+      "n_used": 20,
+      "answer_excerpt": "{\n  \"analytics\": {\n    \"entidad\": \"DemoDelivery Norte\",\n    \"rango_fechas\": \"2026-02-01 a 2026-05-01\",\n    \"granularidad\": \"month\",\n    \"base_temporal\": \"publication\",\n    \"total_reseñas_usadas\": 20,\n    \"tendencia_global\": \"bimodal con fuerte caída en marzo y recuperación completa en abril\",\n    \"mejor_periodo\": {\n      \"periodo\": \"2026-04\",\n      \"n_reseñas\": 10,\n      \"avg_predicted_stars\": 4.5,\n      \"negative_rate_pct\": 0.0\n    },\n    \"peor_periodo\": {\n      \"periodo\": \"2026-03\",\n      \"n_reseñas\": 0,\n      \"avg_predicted_stars\": null,\n      \"negative_rate_pct\": null\n    },\n    \"variacion"
+    },
+    {
+      "case_id": "INT-CP-05",
+      "cu": "CU-26/Desambiguación",
+      "name": "Consulta ambigua solicita aclaración sin elegir silenciosamente",
+      "prompt": "Detecta los problemas recurrentes de DemoDelivery entre 2026-02-01 y 2026-05-01.",
+      "passed": true,
+      "run_id": "run-780ff94b10ac",
+      "status": "need_more_info",
+      "route": "recurring_issues",
+      "patterns_activated": [
+        "Patrón 7 · Router y especialistas",
+        "Patrón 1 · Tool use"
+      ],
+      "tool_calls_count": 1,
+      "tools_used": [
+        "detect_recurring_issues"
+      ],
+      "total_ms": 2965.54,
+      "analytics_kind": null,
+      "analytics_status": null,
+      "sample_hash": null,
+      "model_id": null,
+      "n_used": null,
+      "answer_excerpt": "Múltiples entidades coinciden con 'DemoDelivery': indique cuál desea analizar. Opciones encontradas en el catálogo: DemoDelivery Sur, DemoDelivery Norte."
+    }
+  ]
+}
