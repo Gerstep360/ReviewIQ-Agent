@@ -3975,3 +3975,454 @@
   border-color: rgba(129, 140, 248, 0.55);
   background: rgba(99, 102, 241, 0.14);
 }
+
+
+/* ==========================================================================
+   Inteligencia Comercial CU-26..CU-29 (Cards, tablas, evidencias y gráfico)
+   ========================================================================== */
+.intel-card {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(129, 140, 248, 0.22);
+  background: rgba(15, 19, 34, 0.72);
+  display: grid;
+  gap: 12px;
+}
+
+.intel-card-head h4 {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.intel-card-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.intel-quality-bar {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.intel-quality-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.intel-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.intel-badge-ok {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.intel-badge-partial_data {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.intel-badge-insufficient_data {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.intel-meta-pill {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.intel-meta-pill code {
+  color: #c7d2fe;
+}
+
+.intel-warnings-list {
+  margin: 0;
+  padding-left: 16px;
+  color: #fcd34d;
+  font-size: 11px;
+  display: grid;
+  gap: 2px;
+}
+
+.intel-note-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  font-size: 12px;
+  color: #fde68a;
+}
+
+.intel-note-box p {
+  margin: 0;
+}
+
+.intel-table-wrap {
+  overflow-x: auto;
+}
+
+.intel-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.intel-table th,
+.intel-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  vertical-align: top;
+}
+
+.intel-table th {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--muted);
+}
+
+.intel-cell-muted {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.intel-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.intel-dot-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.intel-dot-badge.badge-verde {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.intel-dot-badge.badge-amarillo {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+
+.intel-dot-badge.badge-rojo {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
+.intel-dot-badge.badge-gris {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+
+.intel-tiny-warn {
+  margin-left: 4px;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+.intel-deltas-block h5 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.intel-delta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.intel-delta-chip {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.intel-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.intel-kpi {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: grid;
+  gap: 2px;
+}
+
+.intel-kpi span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.intel-kpi strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.intel-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.intel-filter-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.intel-filter-btn.is-active {
+  background: rgba(99, 102, 241, 0.22);
+  border-color: rgba(129, 140, 248, 0.55);
+  color: #e0e7ff;
+}
+
+.intel-list-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.intel-issue-card,
+.intel-priority-card {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  gap: 8px;
+}
+
+.intel-issue-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.intel-rank-pill {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(99, 102, 241, 0.25);
+  color: #c7d2fe;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.intel-dim-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.intel-count-pill,
+.intel-score-pill {
+  font-size: 11px;
+  color: #a5b4fc;
+}
+
+.intel-issue-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.intel-terms-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.intel-term-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(129, 140, 248, 0.14);
+  color: #c7d2fe;
+}
+
+.intel-plan-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.intel-kpi-target {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.22);
+  font-size: 12px;
+}
+
+.intel-target-label {
+  color: #6ee7b7;
+}
+
+.intel-actions-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--ink);
+  display: grid;
+  gap: 4px;
+}
+
+.intel-evidence-panel {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 8px;
+  font-size: 12px;
+}
+
+.intel-evidence-panel summary {
+  cursor: pointer;
+  color: #a5b4fc;
+  font-weight: 500;
+}
+
+.intel-evidence-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.intel-evidence-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+  display: grid;
+  gap: 4px;
+}
+
+.intel-evidence-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+}
+
+.intel-star-pill {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(99, 102, 241, 0.2);
+  color: #c7d2fe;
+}
+
+.intel-muted-pill {
+  color: var(--muted);
+}
+
+.intel-id-tag {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.intel-evidence-text {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.intel-empty-state {
+  padding: 14px;
+  border-radius: 10px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.intel-footnote {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.intel-chart-wrap {
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.intel-svg-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.intel-period-tag {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.intel-period-tag.quality-ok {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.intel-period-tag.quality-partial_period,
+.intel-period-tag.quality-low_sample {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+
+.intel-period-tag.quality-empty {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}

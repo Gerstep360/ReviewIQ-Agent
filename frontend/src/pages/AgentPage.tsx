@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { getAgentHealth, getAgentLogs, runAgent } from '../api/agentApi'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
+import { AnalyticsRenderer } from '../components/intelligence/AnalyticsRenderer'
 import { MarkdownMessage } from '../components/MarkdownMessage'
 import { ProbabilityBars } from '../components/ProbabilityBars'
 import { ProceduralOrb } from '../components/ProceduralOrb'
@@ -60,6 +61,34 @@ const SLASH_COMMANDS: AutocompleteOption[] = [
     label: '/catalogo',
     desc: 'Consulta las apps registradas y su semáforo de reputación',
     insertText: '¿Qué aplicaciones tenemos registradas en el catálogo y cómo está su reputación?',
+  },
+  {
+    id: '/comparar',
+    trigger: '/',
+    label: '/comparar',
+    desc: 'CU-26 · Compara reputación entre 2 y 4 competidores del catálogo',
+    insertText: 'Compara la reputación de ',
+  },
+  {
+    id: '/mejoras',
+    trigger: '/',
+    label: '/mejoras',
+    desc: 'CU-27 · Genera un plan de mejora comercial priorizado por evidencia',
+    insertText: 'Genera un plan de mejora comercial priorizado para ',
+  },
+  {
+    id: '/problemas',
+    trigger: '/',
+    label: '/problemas',
+    desc: 'CU-28 · Detecta problemas y quejas recurrentes en reseñas negativas',
+    insertText: 'Detecta los problemas recurrentes en las reseñas negativas de ',
+  },
+  {
+    id: '/evolucion',
+    trigger: '/',
+    label: '/evolucion',
+    desc: 'CU-29 · Evalúa la evolución temporal semanal o mensual de reputación',
+    insertText: 'Muestra la evolución temporal mensual de reputación de ',
   },
   {
     id: '/limpiar',
@@ -128,6 +157,34 @@ const AT_TOOLS: AutocompleteOption[] = [
     desc: 'Obtiene métricas de evaluación reales del clasificador ML',
     insertText: '@get_model_metrics ',
   },
+  {
+    id: '@compare_entity_reputation',
+    trigger: '@',
+    label: '@compare_entity_reputation',
+    desc: 'CU-26 · Compara reputación entre 2 y 4 entidades en la misma cohorte',
+    insertText: '@compare_entity_reputation ',
+  },
+  {
+    id: '@build_improvement_evidence',
+    trigger: '@',
+    label: '@build_improvement_evidence',
+    desc: 'CU-27 · Prioriza evidencias, playbook y KPIs para un plan de mejora',
+    insertText: '@build_improvement_evidence ',
+  },
+  {
+    id: '@detect_recurring_issues',
+    trigger: '@',
+    label: '@detect_recurring_issues',
+    desc: 'CU-28 · Agrupa quejas recurrentes con TF-IDF + clustering',
+    insertText: '@detect_recurring_issues ',
+  },
+  {
+    id: '@get_reputation_evolution',
+    trigger: '@',
+    label: '@get_reputation_evolution',
+    desc: 'CU-29 · Calcula serie temporal semanal o mensual sin interpolación',
+    insertText: '@get_reputation_evolution ',
+  },
 ]
 
 const DEMO_PROMPTS = [
@@ -160,6 +217,10 @@ const ROUTE_LABELS: Record<string, string> = {
   review_diagnosis: 'Diagnóstico de Reseñas',
   reputation_consult: 'Métricas y Reputación',
   playstore_ops: 'Google Play & Categorías',
+  competitor_comparison: 'Comparación Competitiva',
+  improvement_plan: 'Plan de Mejora',
+  recurring_issues: 'Problemas Recurrentes',
+  reputation_evolution: 'Evolución Temporal',
   need_more_info: 'Requiere más datos',
   out_of_scope: 'Fuera de alcance',
 }
@@ -185,7 +246,15 @@ function getOrbModeForResponse(res?: AgentRunResponse): number {
   if (!res) return 1
   if (res.status === 'prediction_error' || res.status === 'llm_error') return 2
   if (res.route === 'playstore_ops') return 3
-  if (res.route === 'reputation_consult') return 0
+  if (
+    res.route === 'reputation_consult' ||
+    res.route === 'competitor_comparison' ||
+    res.route === 'improvement_plan' ||
+    res.route === 'recurring_issues' ||
+    res.route === 'reputation_evolution'
+  ) {
+    return 0
+  }
   if (res.route === 'review_diagnosis') {
     const stars = res.prediction?.stars ?? 3
     return stars <= 2 ? 2 : 0
@@ -593,6 +662,10 @@ export function AgentPage() {
                       animate={item.role === 'assistant' && idx === messages.length - 1}
                     />
                   </div>
+
+                  {item.response?.analytics && (
+                    <AnalyticsRenderer analytics={item.response.analytics} />
+                  )}
 
                   {item.response?.playstore_search && item.response.playstore_search.apps.length > 0 && (
                     <div className="agent-meta-strip">
