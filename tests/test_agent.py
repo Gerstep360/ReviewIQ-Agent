@@ -170,6 +170,23 @@ class ReviewIQAgentTests(SimpleTestCase):
         self.assertEqual(res['trace']['tool_calls_count'], 0)
         self.assertIsNone(res['prediction'])
 
+    def test_natural_app_reviews_query_auto_routes_to_playstore_ops(self):
+        prompt = 'analiza los comentarios de clash of clans'
+        fake_llm = FakeLLMClient(
+            router_decision={
+                'route': 'need_more_info',
+                'reason': 'El router dudó sin palabras clave.',
+                'entity_name': 'Clash of Clans',
+                'clarification_question': '¿Deseas playstore_ops?',
+            },
+            tool_rounds=[],
+            final_text='Análisis listo.',
+        )
+        agent = ReviewIQAgent(llm_client=fake_llm, persist_logs=False)
+        res = agent.run(prompt)
+        self.assertEqual(res['route'], 'playstore_ops')
+        self.assertEqual(res['status'], 'ok')
+
     def test_case4_out_of_scope_request_rejected_cleanly(self):
         fake_llm = FakeLLMClient(
             router_decision={

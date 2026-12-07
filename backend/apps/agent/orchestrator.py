@@ -140,15 +140,15 @@ Debes analizar la solicitud actual del usuario y responder ÚNICAMENTE con un ob
 }
 
 Reglas estrictas de enrutamiento:
-- Elige "review_diagnosis" SOLO si el mensaje ACTUAL contiene una reseña u opinión concreta de un usuario sobre una app para evaluar (por ejemplo entre comillas o después de dos puntos, describiendo una experiencia real).
-- Si el usuario solo escribe una orden genérica como "clasifica la reseña", "analiza el comentario de mi app" o "redacta una respuesta" SIN incluir el texto real de la reseña en el mensaje actual, DEBES elegir "need_more_info". NUNCA pongas la orden del usuario en "review_text" ni recicles reseñas de turnos anteriores para responder a una petición nueva sin texto.
+- Elige "playstore_ops" SIEMPRE que el usuario pida analizar, revisar, ver o resumir comentarios/reseñas de una aplicación o juego nombrado (ej. "analiza los comentarios de Clash of Clans", "analiza todos los comentarios de WhatsApp", "qué opinan de TikTok", "revisa las reseñas de PedidosYa"), O pida buscar/guardar apps en Google Play Store. NO exijas que escriba "Google Play" literalmente: si menciona el nombre de una app/juego y pide analizar sus comentarios/reseñas en plural, es "playstore_ops" directo.
+- Elige "review_diagnosis" SOLO si el mensaje ACTUAL incluye el texto literal de UNA reseña específica para evaluar (por ejemplo entre comillas o después de dos puntos, describiendo una experiencia concreta).
+- Si el usuario solo escribe una orden genérica SIN nombre de app concreto ni texto de reseña (ej. "clasifica la reseña de mi app y redacta una respuesta", "analiza la reseña"), elige "need_more_info". NUNCA pongas la orden del usuario en "review_text".
 - Elige "competitor_comparison" SOLO cuando el usuario quiera comparar 2 o más apps competidoras del catálogo (ej. "compara PedidosYa vs Rappi"). Si pide comparar modelos ML (LogisticRegression vs MultinomialNB), elige "reputation_consult".
 - Elige "improvement_plan" cuando pida un plan de mejora, acciones priorizadas u hoja de ruta para una app del catálogo (o use /mejoras).
 - Elige "recurring_issues" cuando pida detectar problemas recurrentes, quejas repetidas o patrones de fallas de una app (o use /problemas).
 - Elige "reputation_evolution" cuando pida evolución temporal, tendencia semanal o mensual de una app (o use /evolucion).
-- Elige "playstore_ops" si pide buscar apps o juegos en Google Play Store, ver/analizar comentarios en tiempo real de Google Play, o guardar/sincronizar una app en una categoría.
-- Elige "reputation_consult" si pregunta por métricas del modelo ML de ReviewIQ, apps del catálogo, reputación puntual de una app, reseñas guardadas o protocolos del playbook.
-- Elige "need_more_info" si falta un dato indispensable (texto de la reseña de Google Play, nombre de la app objetivo, o menos de 2 apps para comparar). Nunca inventes datos.
+- Elige "reputation_consult" si pregunta por métricas del modelo ML de ReviewIQ, qué apps están guardadas en el catálogo o protocolos del playbook.
+- Elige "need_more_info" SOLO cuando realmente falte tanto el texto de la reseña como el nombre de la aplicación objetivo (o menos de 2 apps para comparar). En "clarification_question" habla en español natural y NUNCA menciones nombres internos de rutas técnicas (como playstore_ops, review_diagnosis o reputation_consult).
 - Elige "out_of_scope" si el tema es ajeno al análisis de reseñas de Google Play y reputación de apps (recetas, matemáticas, clima, chistes, programación general, política, etc.).
 - Responde SOLO con el JSON, sin texto adicional fuera del objeto JSON."""
 
@@ -175,9 +175,11 @@ SPECIALIST_PROMPTS: dict[str, str] = {
         'Eres el Especialista en Google Play Store de ReviewIQ (Patrón 1 · Tool use). '
         'Usa las herramientas disponibles para buscar aplicaciones, analizar comentarios reales o guardarlos en el catálogo:\n'
         '1. Si no tienes el `package_id` exacto, llama primero a `search_playstore_apps(query)`.\n'
-        '2. Si el usuario quiere ver comentarios, analizarlos o guardarlos por categoría (ej. juegos, delivery, etc.), '
-        'llama a `fetch_and_analyze_playstore_reviews(package_id, count, categoria, save_to_catalog)`.\n'
-        '3. Si ya estaba guardada y solo piden revisar comentarios del catálogo, usa `get_entity_reviews_from_catalog`.\n'
+        '2. Si el usuario pide analizar, revisar, resumir o ver los comentarios/reseñas de una aplicación o juego '
+        '(ej. "analiza los comentarios de Clash of Clans", "qué opinan de TikTok"), DEBES llamar a '
+        '`fetch_and_analyze_playstore_reviews(package_id, count=15, categoria="auto", save_to_catalog=True)` '
+        'en cuanto obtengas el `package_id`.\n'
+        '3. Si ya estaba guardada y solo piden revisar los comentarios ya almacenados en el catálogo, usa `get_entity_reviews_from_catalog`.\n'
         'Cuando tengas los resultados, responde brevemente "TOOLS_COMPLETED".'
     ),
     'competitor_comparison': (
@@ -232,6 +234,7 @@ SYNTHESIS_PROMPTS: dict[str, str] = {
         f'{_ANTI_INJECTION_NOTE}\n'
         'Responde directamente a la pregunta del usuario en español usando EXCLUSIVAMENTE los datos reales devueltos por las herramientas '
         '(nunca afirmes que una app fue guardada o analizada si `fetch_and_analyze_playstore_reviews` no se ejecutó con ese resultado). '
+        'IMPORTANTE sobre dimensiones: si una dimensión tiene `menciones: 0`, muéstrala como **Sin menciones / Sin datos** y NUNCA interpretes un 50.0 con 0 menciones como puntaje bajo ni problemas latentes. '
         'Si el usuario pidió un comentario específico (ej. el más ambiguo, negativo o positivo), muéstralo textualmente con su confianza y estrellas reales; '
         'si pidió un listado o comparativa, preséntalo en una tabla clara y concisa.'
     ),
@@ -343,18 +346,37 @@ class ReviewIQAgent:
                 'Pega el texto de la reseña de Google Play que deseas evaluar o indícame la aplicación del catálogo a consultar.'
             )
 
+        # Salvaguarda natural: si el usuario pidió analizar/ver comentarios o reseñas en plural
+        # de una aplicación concreta ("analiza los comentarios de Clash of Clans") y el LLM dudó
+        # devolviendo need_more_info, derivamos automáticamente a playstore_ops sin pedir "palabras mágicas".
+        if route == 'need_more_info':
+            inferred_app = self._infer_playstore_app_query(message, decision.get('entity_name'))
+            if inferred_app:
+                route = 'playstore_ops'
+                decision['route'] = 'playstore_ops'
+                decision['entity_name'] = inferred_app
+                decision['reason'] = f"Solicitud natural para analizar reseñas de la aplicación '{inferred_app}' en Google Play."
+                decision['clarification_question'] = None
+
         # Salvaguarda determinista: impedir que una orden genérica sin reseña real
         # ("clasifica la reseña y redacta una respuesta") se envíe al predictor ML.
         if route == 'review_diagnosis' and self._is_missing_review_text(message, decision.get('review_text')):
-            route = 'need_more_info'
-            decision['route'] = route
-            decision['review_text'] = None
-            decision['reason'] = 'Solicitud incompleta detectada: falta el texto real de la reseña de Google Play.'
-            decision['clarification_question'] = (
-                'Falta el texto de la reseña de Google Play que deseas evaluar. '
-                'Por favor pega el comentario real del usuario (por ejemplo entre comillas) y con gusto predeciré sus estrellas, '
-                'dimensiones afectadas y una respuesta sugerida para Google Play.'
-            )
+            inferred_app = self._infer_playstore_app_query(message, decision.get('entity_name'))
+            if inferred_app:
+                route = 'playstore_ops'
+                decision['route'] = 'playstore_ops'
+                decision['entity_name'] = inferred_app
+                decision['review_text'] = None
+                decision['reason'] = f"Redirigido a búsqueda y análisis de reseñas en Google Play para '{inferred_app}'."
+            else:
+                route = 'need_more_info'
+                decision['route'] = route
+                decision['review_text'] = None
+                decision['reason'] = 'Solicitud incompleta detectada: falta el texto real de la reseña de Google Play.'
+                decision['clarification_question'] = (
+                    'Falta el texto de la reseña de Google Play que deseas evaluar. '
+                    'Por favor pega el comentario real del usuario (por ejemplo entre comillas) o indícame el nombre de la aplicación que deseas analizar.'
+                )
 
         trace.route = route
         trace.decision_reason = str(decision.get('reason') or '')
@@ -365,6 +387,32 @@ class ReviewIQAgent:
             summary=f"route={route}",
         )
         return decision
+
+    @staticmethod
+    def _infer_playstore_app_query(message: str, entity_name: Any) -> str | None:
+        """Detecta peticiones naturales sobre comentarios/reseñas de una app nombrada."""
+        msg = (message or '').strip()
+        # Si ya contiene una reseña entre comillas o tras dos puntos, no redirigir a playstore_ops
+        if any(q in msg for q in ('"', '“', '”', '«', '»')) or (':' in msg and len(msg.split(':', 1)[1].strip()) >= 12):
+            return None
+
+        plural_reviews_pattern = re.compile(
+            r'\b(comentarios|rese[ñn]as|opiniones|reviews|valoraciones)\s+(?:de|sobre|del|de\s+la\s+app|del\s+juego)\s+([A-Za-z0-9ÁÉÍÓÚáéíóúñÑ][A-Za-z0-9ÁÉÍÓÚáéíóúñÑ\s\.\-\+&]{1,45})',
+            re.IGNORECASE,
+        )
+        m = plural_reviews_pattern.search(msg)
+        if m:
+            candidate = m.group(2).strip(' .?!,;')
+            generic_words = {'mi app', 'mi aplicacion', 'mi aplicación', 'mi cliente', 'un cliente', 'la app', 'google play'}
+            if candidate and candidate.lower() not in generic_words:
+                return candidate
+
+        ent = str(entity_name or '').strip()
+        if ent and re.search(r'\b(comentarios|rese[ñn]as|opiniones|reviews)\b', msg, re.IGNORECASE):
+            generic_words = {'mi app', 'mi aplicacion', 'mi aplicación', 'mi cliente', 'google play'}
+            if ent.lower() not in generic_words:
+                return ent
+        return None
 
     @staticmethod
     def _is_missing_review_text(message: str, review_text: Any) -> bool:

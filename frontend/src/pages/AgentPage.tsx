@@ -1282,9 +1282,14 @@ export function AgentPage({
                               Google Play ({item.response.playstore_search.count} resultados):
                             </span>
                             <div className="gpt-ml-tags">
-                              {item.response.playstore_search.apps.slice(0, 5).map((app) => (
-                                <span key={app.package_id} className="gpt-micro-pill">
-                                  {app.title} (<code>{app.package_id}</code>)
+                              {item.response.playstore_search.apps.slice(0, 5).map((app, idx) => (
+                                <span key={app.package_id || `${app.title}-${idx}`} className="gpt-micro-pill">
+                                  {app.title}
+                                  {app.package_id ? (
+                                    <>
+                                      {' '}(<code>{app.package_id}</code>)
+                                    </>
+                                  ) : null}
                                 </span>
                               ))}
                             </div>

@@ -686,9 +686,9 @@ def tool_get_entity_reputation(entity_name: Any = '') -> dict[str, Any]:
     semaforo = {
         dim: {
             'etiqueta': DIMENSION_LABELS.get(dim, dim),
-            'porcentaje': vals['score'],
-            'color': vals['badge'],
-            'menciones': vals['menciones'],
+            'porcentaje': vals['score'] if vals.get('menciones', 0) > 0 else None,
+            'color': vals['badge'] if vals.get('menciones', 0) > 0 else 'sin_datos',
+            'menciones': vals.get('menciones', 0),
         }
         for dim, vals in semaforo_raw.items()
     }
@@ -728,13 +728,39 @@ def tool_search_playstore_apps(query: Any, limit: Any = 6) -> dict[str, Any]:
         raise RuntimeError(f'Error al buscar en Google Play Store: {exc}') from exc
 
     apps = []
+    seen_pkgs: set[str] = set()
     for r in raw_results:
+        pkg_id = (r.get('appId') or '').strip()
+        title = (r.get('title') or '').strip()
+        developer = (r.get('developer') or '').strip()
+        # Workaround conocido de google_play_scraper: la tarjeta destacada (#1)
+        # a veces llega con appId=None; recuperamos el package_id por desarrollador o catálogo.
+        if not pkg_id and title:
+            norm_title = title.lower()
+            if developer:
+                try:
+                    dev_hits = gps_search(developer, n_hits=12, lang='es', country='bo')
+                    for dh in dev_hits:
+                        dh_pkg = (dh.get('appId') or '').strip()
+                        dh_title = (dh.get('title') or '').strip().lower()
+                        if dh_pkg and (dh_title == norm_title or norm_title in dh_title):
+                            pkg_id = dh_pkg
+                            break
+                except Exception:
+                    pkg_id = ''
+            if not pkg_id:
+                existing = Entidad.objects.filter(nombre__iexact=title).exclude(identificador_externo='').first()
+                if existing and existing.identificador_externo:
+                    pkg_id = existing.identificador_externo.strip()
+        if not pkg_id or pkg_id in seen_pkgs:
+            continue
+        seen_pkgs.add(pkg_id)
         apps.append({
-            'package_id': r.get('appId'),
-            'title': r.get('title'),
+            'package_id': pkg_id,
+            'title': title or r.get('title'),
             'genre': r.get('genre'),
             'score': r.get('score'),
-            'developer': r.get('developer'),
+            'developer': developer or r.get('developer'),
             'installs': r.get('installs'),
         })
     return {
@@ -799,6 +825,15 @@ def tool_fetch_and_analyze_playstore_reviews(
             }
             for c in comentarios
         ]
+        clean_semaforo = {
+            dim: {
+                'etiqueta': DIMENSION_LABELS.get(dim, dim),
+                'score': vals.get('score') if vals.get('menciones', 0) > 0 else None,
+                'badge': vals.get('badge') if vals.get('menciones', 0) > 0 else 'sin_datos',
+                'menciones': vals.get('menciones', 0),
+            }
+            for dim, vals in (synced.get('semaforo') or {}).items()
+        }
         return {
             'saved_to_catalog': True,
             'entity': {
@@ -816,7 +851,7 @@ def tool_fetch_and_analyze_playstore_reviews(
             'already_exists_count': synced.get('already_exists_count', 0),
             'model_id': synced.get('model_id'),
             'average_predicted_stars': synced['calificacion_promedio'],
-            'semaforo': synced['semaforo'],
+            'semaforo': clean_semaforo,
             'sample_reviews': samples,
         }
 
