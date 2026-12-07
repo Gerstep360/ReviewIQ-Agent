@@ -13,10 +13,29 @@
 ### Tarea concreta
 **Diagnóstico automatizado de reseñas comerciales en español, análisis en vivo de aplicaciones de Google Play Store y auditoría operativa sobre el clasificador de ReviewIQ.**  
 Cuando un usuario o analista interactúa con **ReviewIQ-Agent** en lenguaje natural (con memoria de contexto multi-turno y atajos `/` y `@`), el agente decide dinámicamente cómo proceder:
-- Si recibe una **reseña concreta**, invoca el **clasificador real del dominio** (`model_service` — `OrdinalLogisticRegression` + TF-IDF híbrido Word (1,3) + Char_wb (3,5), artefacto `reviewiq-cf7664b1af02185f`), analiza las **5 dimensiones comerciales** (*Atención al Cliente, Envío/Logística, Calidad de Producto, Precio/Valor, Estabilidad/UX*), consulta el **playbook operativo** y redacta un diagnóstico ejecutivo con borrador de respuesta al cliente y acciones internas.
-- Si recibe una consulta sobre **rendimiento del modelo o catálogo registrado**, deriva a la ruta especialista `reputation_consult` (`get_model_metrics`, `get_entity_reputation`, `get_entity_reviews_from_catalog`), sin invocar innecesariamente el predictor de reseñas libres.
-- Si solicita **buscar, analizar o guardar apps de Google Play Store**, deriva a la ruta especialista `playstore_ops` (`search_playstore_apps`, `fetch_and_analyze_playstore_reviews`), clasificando cada comentario real con el modelo predictivo de ReviewIQ.
-- Si faltan datos obligatorios o la solicitud está fuera de dominio, decide **pedir información adicional** (`need_more_info`) o **acotar su alcance** (`out_of_scope`) sin ejecutar herramientas.
+- Si recibe una **reseña concreta**, invoca el **clasificador real del dominio** (`model_service` — `OrdinalLogisticRegression` + TF-IDF híbrido Word (1,3) + Char_wb (3,5), artefacto `reviewiq-cf7664b1af02185f`), analiza las **5 dimensiones comerciales** (*Atención al Cliente, Envío/Logística, Calidad de Producto, Precio/Valor, Estabilidad/UX*), consulta el **playbook operativo** y redacta un diagnóstico ejecutivo con borrador de respuesta al cliente y acciones internas (**CU-21**).
+- Si recibe una consulta sobre **rendimiento del modelo o catálogo registrado**, deriva a la ruta especialista `reputation_consult` (`get_model_metrics`, `get_entity_reputation`, `get_entity_reviews_from_catalog`), sin invocar innecesariamente el predictor de reseñas libres (**CU-22**, **CU-23**).
+- Si solicita **buscar, analizar o guardar apps de Google Play Store**, deriva a la ruta especialista `playstore_ops` (`search_playstore_apps`, `fetch_and_analyze_playstore_reviews`), clasificando cada comentario real con el modelo predictivo de ReviewIQ y validando el formato de `package_id` (**CU-24**).
+- Si solicita **inteligencia comercial agregada sobre el catálogo**, deriva a los cuatro especialistas deterministas respaldados por `backend/apps/reviewiq/intelligence/`: **comparación competitiva** (`competitor_comparison`, **CU-26**), **planes de mejora comercial priorizados** (`improvement_plan`, **CU-27**), **detección de problemas recurrentes con TF-IDF + clustering aglomerativo** (`recurring_issues`, **CU-28**) y **evolución temporal semanal/mensual sin interpolación** (`reputation_evolution`, **CU-29**).
+- Si faltan datos obligatorios, existe ambigüedad de entidad o la solicitud está fuera de dominio, decide **pedir información adicional** (`need_more_info`) o **acotar su alcance** (`out_of_scope`) sin fabricar resultados.
+
+### Consolidación de Casos de Uso (CU-21 a CU-29) y Equivalencia Histórica
+
+Para mantener una arquitectura funcional rigurosa sin inflar casos de uso con flujos alternos o mecanismos transversales, el catálogo del agente se consolidó en **9 casos de uso funcionales (`CU-21` a `CU-29`)**:
+
+| CU vigente | Título consolidado | Equivalencia histórica anterior | Ruta / Capa principal |
+|---|---|---|---|
+| **CU-21** | Diagnosticar reseña comercial y proponer respuesta | Antiguo CU-21 (+ flujos alternos de antiguos CU-26/27/28) | `review_diagnosis` |
+| **CU-22** | Consultar métricas y rendimiento del clasificador ML | Antiguo CU-22 | `reputation_consult` (`get_model_metrics`) |
+| **CU-23** | Consultar reputación y reseñas de entidades del catálogo | Antiguo CU-23 | `reputation_consult` (`get_entity_reputation`) |
+| **CU-24** | Buscar, analizar y sincronizar aplicaciones de Google Play | Consolidación de antiguos CU-24 + CU-25 | `playstore_ops` |
+| **CU-25** | Auditar ejecuciones, trazas y estado operativo del agente | Antiguo CU-31 (reubicado) | `GET /api/v1/agent/health/`, `/logs/` (`audit_service.py`) |
+| **CU-26** | Comparar reputación entre competidores (2–4 entidades) | Nuevo (Inteligencia Comercial) | `competitor_comparison` (`comparison.py`) |
+| **CU-27** | Generar planes de mejora comercial priorizados | Nuevo (Inteligencia Comercial) | `improvement_plan` (`improvement.py`) |
+| **CU-28** | Detectar problemas recurrentes en reseñas negativas | Nuevo (Inteligencia Comercial) | `recurring_issues` (`recurring_issues.py`) |
+| **CU-29** | Evaluar evolución temporal de reputación (semanal/mensual) | Nuevo (Inteligencia Comercial) | `reputation_evolution` (`evolution.py`) |
+
+*Nota:* La clarificación (`need_more_info`), acotación (`out_of_scope`), manejo de fallo del predictor (`prediction_error` / HTTP 503), memoria conversacional de 8 turnos, comandos `/` y `@` y el entrenamiento del modelo ordinal se documentan como flujos alternos, requisitos no funcionales y decisiones de arquitectura (no como CUs separados), preservando todas sus pruebas y rutas intactas.
 
 ### Información de entrada
 - `message` (`string`, obligatorio, 1–3.000 caracteres): solicitud en lenguaje natural enviada desde la interfaz web (`#/agente`) o vía `POST /api/v1/agent/run/`.
@@ -222,10 +241,22 @@ El volcado completo de los 5 escenarios y sus trazas íntegras se encuentra en [
 }
 ```
 
+### Evidencias en vivo de Inteligencia Comercial (CU-26..CU-29, `reports/agent_intelligence_evidence.json`)
+
+Ejecutado mediante `scripts/run_agent_intelligence_cases.py` contra NVIDIA NIM y el catálogo Django con el modelo `reviewiq-cf7664b1af02185f` (**5/5 PASS**):
+
+| Caso | CU | Run ID | Ruta / Kind | Herramienta ejecutada | Resultado observado | Estado |
+|---|---|---|---|---|---|---|
+| **INT-CP-01** | CU-26 | `run-7c0b9e2abea1` | `competitor_comparison` / `comparison` | `compare_entity_reputation` | `n_used=30`, `sample_hash=5ccf11473d...`, compara DemoDelivery Norte vs Sur con advertencia de muestra parcial y sin fabricar dimensiones vacías (`10528.15 ms`). | **PASS** |
+| **INT-CP-02** | CU-28 | `run-f8a9a28dc2e0` | `recurring_issues` / `recurring_issues` | `detect_recurring_issues` | `n_used=20`, `sample_hash=9db643bcfc...`, agrupa 4 quejas recurrentes en `Estabilidad y UX/Bugs` (`app, cierra, pagar, tarjeta`, 50% de negativas) y reporta 4 sin agrupar (`11083.47 ms`). | **PASS** |
+| **INT-CP-03** | CU-27 | `run-fcd1fda36cbc` | `improvement_plan` / `improvement_plan` | `build_improvement_evidence` | `n_used=20`, mismo `sample_hash=9db643bcfc...`, genera prioridades con `priority_score`, citas `SEC-*`, línea base y meta propuesta no garantizada (`11785.74 ms`). | **PASS** |
+| **INT-CP-04** | CU-29 | `run-252f7b44db5b` | `reputation_evolution` / `evolution` | `get_reputation_evolution` | `n_used=20`, mismo `sample_hash=9db643bcfc...`, serie mensual 2026-02..2026-04 con `2026-03` explícitamente `null` sin interpolación (`7002.27 ms`). | **PASS** |
+| **INT-CP-05** | Desambiguación | `run-780ff94b10ac` | `recurring_issues` (`need_more_info`) | `detect_recurring_issues` | Ante consulta ambigua `'DemoDelivery'`, responde `status=need_more_info` listando opciones (`DemoDelivery Sur`, `DemoDelivery Norte`) sin elegir silenciosamente (`2965.54 ms`). | **PASS** |
+
 ---
 
 ## 6. Declaración de Uso de Asistentes de Inteligencia Artificial
 
 En cumplimiento con la política de transparencia académica del curso:
-1. **Asistente de desarrollo (Antigravity):** Se utilizó como apoyo en el diseño arquitectónico del módulo `backend/apps/agent/`, la mejora del clasificador ordinal (`OrdinalLogisticRegression` + TF-IDF híbrido en `ml/`), la integración de la interfaz React (`AgentPage.tsx`), la escritura de pruebas automatizadas (`tests/test_agent.py`, `scripts/run_agent_cases.py`) y la documentación técnica. Todo el código fue revisado, entrenado, ejecutado y verificado localmente con resultados reales (`35/35` pruebas ML/API/NLP + `7/7` pruebas backend del agente + `8/8` pruebas frontend + `5/5` casos reproducibles en vivo).
+1. **Asistente de desarrollo (Antigravity):** Se utilizó como apoyo en el diseño arquitectónico del módulo `backend/apps/agent/`, la capa de inteligencia comercial `backend/apps/reviewiq/intelligence/`, la mejora del clasificador ordinal (`OrdinalLogisticRegression` + TF-IDF híbrido en `ml/`), la integración de la interfaz React (`AgentPage.tsx` y `components/intelligence/`), la escritura de pruebas automatizadas y la documentación técnica. Todo el código fue revisado, entrenado, ejecutado y verificado localmente con resultados reales (**60/60** pruebas backend Django/ML/API/NLP/Agente/Inteligencia + **12/12** pruebas frontend Vitest + **5/5** casos obligatorios en vivo + **5/5** casos de inteligencia comercial en vivo).
 2. **Modelo de lenguaje en ejecución (NVIDIA NIM: `nvidia/nemotron-3.5-bolt-e4b` y `nvidia/nemotron-3.5-lightning-30b-a3b`):** Se utiliza únicamente para decisiones agénticas (enrutamiento de intención, invocación acotada de herramientas y redacción de la síntesis final). **La predicción de calificación de 1 a 5 estrellas nunca es generada por el LLM**: proviene siempre del clasificador clásico de ReviewIQ (`OrdinalLogisticRegression` + TF-IDF híbrido, artefacto `reviewiq-cf7664b1af02185f`).

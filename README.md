@@ -8,9 +8,23 @@
 **ReviewIQ-Agent** integra un agente de inteligencia artificial directamente dentro de la aplicación web de **ReviewIQ** (Django/DRF + React/TypeScript + scikit-learn). El agente cuenta con **memoria de contexto multi-turno**, comandos rápidos con `/` y menciones explícitas a herramientas con `@`, análisis en vivo de Google Play Store y diagnóstico de reseñas comerciales aprovechando como herramienta real el **clasificador ML clásico mejorado** (`OrdinalLogisticRegression` + TF-IDF híbrido Word (1,3) + Char_wb (3,5), modelo `reviewiq-cf7664b1af02185f`: **Macro-F1 `0.5449`**, **Accuracy `54.38%`**, **MAE `0.5456★`**, **acierto ±1★ `92.70%`**, latencia p50 `3.88 ms` en `test.jsonl`).
 
 ### Patrones agénticos implementados
-1. **Patrón 7 · Router y especialistas** (`backend/apps/agent/orchestrator.py`): clasifica la intención y suficiencia en `review_diagnosis`, `reputation_consult`, `playstore_ops`, `need_more_info` u `out_of_scope`, derivando a especialistas con listas blancas de herramientas.
-2. **Patrón 1 · Tool use acotado** (`backend/apps/agent/tools.py`): ejecuta hasta 8 herramientas validadas (`predict_review_stars`, `analyze_review_dimensions`, `retrieve_response_playbook`, `get_model_metrics`, `get_entity_reputation`, `get_entity_reviews_from_catalog`, `search_playstore_apps`, `fetch_and_analyze_playstore_reviews`) bajo un límite máximo `AGENT_MAX_TOOL_CALLS=4`.
-3. **Patrón 4 · Prompt chaining** (`backend/apps/agent/orchestrator.py`): encadena la salida del router, el historial conversacional y los resultados reales de las herramientas hacia una llamada final de síntesis natural y verificable.
+1. **Patrón 7 · Router y especialistas** (`backend/apps/agent/orchestrator.py`): clasifica la intención y suficiencia en 9 rutas (`review_diagnosis`, `reputation_consult`, `playstore_ops`, `competitor_comparison`, `improvement_plan`, `recurring_issues`, `reputation_evolution`, `need_more_info` y `out_of_scope`), derivando a especialistas con listas blancas estrictas de herramientas.
+2. **Patrón 1 · Tool use acotado** (`backend/apps/agent/tools.py`): ejecuta hasta **12 herramientas validadas** (`predict_review_stars`, `analyze_review_dimensions`, `retrieve_response_playbook`, `get_model_metrics`, `get_entity_reputation`, `get_entity_reviews_from_catalog`, `search_playstore_apps`, `fetch_and_analyze_playstore_reviews`, `compare_entity_reputation`, `build_improvement_evidence`, `detect_recurring_issues`, `get_reputation_evolution`) bajo un límite máximo `AGENT_MAX_TOOL_CALLS=4` y desambiguación explícita de entidades.
+3. **Patrón 4 · Prompt chaining** (`backend/apps/agent/orchestrator.py`): encadena la salida del router, el historial conversacional y los resultados reales de las herramientas (más el contrato tipado `analytics` para CU-26..CU-29) hacia una llamada final de síntesis natural y verificable.
+
+### Casos de uso consolidados del agente (CU-21 a CU-29)
+
+| CU | Nombre | Ruta del agente | Herramienta(s) principal(es) |
+|---|---|---|---|
+| **CU-21** | Diagnosticar reseña comercial y proponer respuesta | `review_diagnosis` | `predict_review_stars`, `analyze_review_dimensions`, `retrieve_response_playbook` |
+| **CU-22** | Consultar métricas y rendimiento del clasificador ML | `reputation_consult` | `get_model_metrics` |
+| **CU-23** | Consultar reputación y reseñas de entidades del catálogo | `reputation_consult` | `get_entity_reputation`, `get_entity_reviews_from_catalog` |
+| **CU-24** | Buscar, analizar y sincronizar aplicaciones de Google Play | `playstore_ops` | `search_playstore_apps`, `fetch_and_analyze_playstore_reviews` |
+| **CU-25** | Auditar ejecuciones, trazas y estado operativo del agente | REST `/health/`, `/logs/` | `audit_service.query_agent_logs()` (con redacción y filtros) |
+| **CU-26** | Comparar reputación entre competidores (2–4 entidades) | `competitor_comparison` | `compare_entity_reputation` (`/comparar`) |
+| **CU-27** | Generar planes de mejora comercial priorizados | `improvement_plan` | `build_improvement_evidence` (`/mejoras`) |
+| **CU-28** | Detectar problemas recurrentes en reseñas negativas | `recurring_issues` | `detect_recurring_issues` (`/problemas`) |
+| **CU-29** | Evaluar evolución temporal de reputación (semanal/mensual) | `reputation_evolution` | `get_reputation_evolution` (`/evolucion`) |
 
 ### Endpoints del Agente IA
 
@@ -53,24 +67,31 @@ npm run dev
 ```
 5. Abrir en el navegador **`http://127.0.0.1:5173/#/agente`** (pestaña **Agente IA**).
 
-### Reproducir los 5 casos de prueba obligatorios
+### Reproducir pruebas automatizadas y evidencias en vivo
 
 ```powershell
-# 1. Suite unitaria y de API (7 pruebas: 5 casos obligatorios + límites + validación HTTP)
-.\venv\Scripts\python.exe manage.py test tests.test_agent -v 2
+# 1. Suite completa de backend (60 pruebas: ML/NLP/API + agente + inteligencia comercial CU-26..CU-29)
+.\venv\Scripts\python.exe manage.py test tests -v 2
 
-# 2. Ejecución reproducible en vivo contra NVIDIA NIM + clasificador real del 1er parcial
-#    Genera/actualiza reports/agent_test_evidence.json con los logs completos
+# 2. Ejecución reproducible en vivo de los 5 casos obligatorios contra NVIDIA NIM + clasificador real
 .\venv\Scripts\python.exe scripts/run_agent_cases.py
 
-# 3. Pruebas unitarias de la interfaz React del agente
+# 3. Ejecución reproducible en vivo de inteligencia comercial (CU-26..CU-29 + desambiguación)
+.\venv\Scripts\python.exe scripts/run_agent_intelligence_cases.py
+
+# 4. Backfill controlado de procedencia analítica sobre diagnósticos heredados
+.\venv\Scripts\python.exe manage.py reanalyze_reviews --dry-run
+
+# 5. Pruebas unitarias y build de producción de la interfaz React (12 pruebas Vitest)
 cd frontend
-npx vitest run src/tests/agent.test.tsx
+npx vitest run
+npm run build
 ```
 
 ### Documentación del Proyecto Final
-- **Informe técnico breve (diagrama Mermaid, justificación de patrones, matriz de pruebas y declaración de IA):** [`INFORME_TECNICO.md`](INFORME_TECNICO.md)
-- **Evidencias y logs reales de los 5 casos:** [`reports/agent_test_evidence.json`](reports/agent_test_evidence.json)
+- **Informe técnico integral (arquitectura, patrones, matriz de pruebas CU-21..CU-29 y declaración de IA):** [`INFORME_TECNICO.md`](INFORME_TECNICO.md)
+- **Evidencias reales de los 5 casos obligatorios:** [`reports/agent_test_evidence.json`](reports/agent_test_evidence.json)
+- **Evidencias reales de inteligencia comercial (CU-26..CU-29):** [`reports/agent_intelligence_evidence.json`](reports/agent_intelligence_evidence.json)
 
 ---
 
